@@ -1,0 +1,19 @@
+{
+  "name": "yape-code-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "transactions-service",
+    "anti-fraud-service"
+  ],
+  "scripts": {
+    "dev:tx": "NODE_PATH=$PWD/transactions-service/node_modules npm --prefix transactions-service run start:dev",
+    "dev:fraud": "NODE_PATH=$PWD/anti-fraud-service/node_modules npm --prefix anti-fraud-service run start:dev",
+    "build:tx": "NODE_PATH=$PWD/transactions-service/node_modules npm --prefix transactions-service run build",
+    "build:fraud": "NODE_PATH=$PWD/anti-fraud-service/node_modules npm --prefix anti-fraud-service run build",
+    "build": "npm run build:tx && npm run build:fraud",
+    "test:tx": "NODE_PATH=$PWD/transactions-service/node_modules npm --prefix transactions-service test",
+    "test:fraud": "NODE_PATH=$PWD/anti-fraud-service/node_modules npm --prefix anti-fraud-service test",
+    "test": "npm run test:tx && npm run test:fraud"
+  }
+}
