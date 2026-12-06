@@ -10,9 +10,10 @@ import { PrismaService } from './prisma.service.js';
 /**
  * The batch transaction stays open while the events are published to Kafka. Prisma's default
  * (5 s) is too short when Kafka is slow; if this limit is hit, the transaction is rolled back
- * and the events stay in the outbox.
+ * and the events stay in the outbox. Kept short because an open transaction holds row locks
+ * and stops vacuum from cleaning the outbox, and below the session's idle-in-transaction limit.
  */
-const RELAY_TRANSACTION_TIMEOUT_MS = 30_000;
+const RELAY_TRANSACTION_TIMEOUT_MS = 10_000;
 
 interface OutboxRow {
   id: bigint;

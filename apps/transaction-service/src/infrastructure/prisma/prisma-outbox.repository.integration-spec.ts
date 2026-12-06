@@ -48,6 +48,18 @@ describe('Outbox relay batches (Postgres + Kafka)', () => {
     await prisma.outboxEvent.deleteMany();
   });
 
+  it('vacuums the outbox after a fixed number of dead rows, as a queue table', async () => {
+    const [table] = await prisma.$queryRaw<{ options: string[] }[]>`
+      SELECT reloptions AS options FROM pg_class WHERE relname = 'outbox_events'`;
+
+    expect(table?.options).toEqual(
+      expect.arrayContaining([
+        'autovacuum_vacuum_scale_factor=0',
+        'autovacuum_vacuum_threshold=1000',
+      ]),
+    );
+  });
+
   /** Stores transactions with their outbox events, as the creation use case does. */
   async function storePendingEvents(count: number): Promise<string[]> {
     const keys: string[] = [];
