@@ -5,6 +5,13 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import type { EnvironmentVariables } from '../../config/environment.js';
+import { MAX_ROOT_FIELDS, maxRootFieldsRule } from './max-root-fields.rule.js';
+
+/**
+ * Second barrier against oversized operations, after the root-field limit: caps the total number
+ * of selections Apollo walks, fragments included.
+ */
+export const MAX_RECURSIVE_SELECTIONS = 1_000;
 
 /**
  * GraphQL server options. Introspection and the Apollo Sandbox page are only enabled with
@@ -20,6 +27,10 @@ export function graphqlOptions(playgroundEnabled: boolean): Omit<ApolloDriverCon
     // Exposes the HTTP request to resolvers (e.g. to read the Idempotency-Key header).
     context: ({ req }: { req: unknown }) => ({ req }),
     introspection: playgroundEnabled,
+    // Without introspection, error messages must not leak the schema either ("Did you mean…").
+    hideSchemaDetailsFromClientErrors: !playgroundEnabled,
+    validationRules: [maxRootFieldsRule(MAX_ROOT_FIELDS)],
+    maxRecursiveSelections: MAX_RECURSIVE_SELECTIONS,
     plugins: [
       playgroundEnabled
         ? ApolloServerPluginLandingPageLocalDefault()
