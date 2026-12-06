@@ -1,0 +1,9 @@
+# Normalize line endings to LF in the repository and the working tree.
+# Shell scripts mounted into Linux containers break with CRLF.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
