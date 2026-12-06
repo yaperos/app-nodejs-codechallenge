@@ -11,4 +11,7 @@ export interface EventMessage {
 
 export interface EventPublisher {
   publish(message: EventMessage): Promise<void>;
+
+  /** Publishes several messages in a single request to the broker. */
+  publishBatch(messages: readonly EventMessage[]): Promise<void>;
 }

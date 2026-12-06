@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { Kafka, Partitioners, type Producer } from 'kafkajs';
+import { Kafka, Partitioners, type Message, type Producer } from 'kafkajs';
 import type { EventMessage, EventPublisher } from '../../domain/ports/event-publisher.js';
 import { KAFKA_CLIENT } from './kafka.module.js';
 
@@ -29,6 +29,28 @@ export class KafkaEventPublisher implements EventPublisher, OnModuleDestroy {
       topic: message.topic,
       acks: ACKS_ALL_REPLICAS,
       messages: [{ key: message.key, value: JSON.stringify(message.payload) }],
+    });
+  }
+
+  async publishBatch(messages: readonly EventMessage[]): Promise<void> {
+    if (messages.length === 0) {
+      return;
+    }
+
+    const messagesByTopic = new Map<string, Message[]>();
+    for (const message of messages) {
+      const topicMessages = messagesByTopic.get(message.topic) ?? [];
+      topicMessages.push({ key: message.key, value: JSON.stringify(message.payload) });
+      messagesByTopic.set(message.topic, topicMessages);
+    }
+
+    await this.connect();
+    await this.producer.sendBatch({
+      acks: ACKS_ALL_REPLICAS,
+      topicMessages: [...messagesByTopic].map(([topic, topicMessages]) => ({
+        topic,
+        messages: topicMessages,
+      })),
     });
   }
 

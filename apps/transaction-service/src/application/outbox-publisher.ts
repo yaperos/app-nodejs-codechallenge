@@ -1,12 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  EVENT_PUBLISHER,
-  type EventMessage,
-  type EventPublisher,
-} from '../domain/ports/event-publisher.js';
+import { EVENT_PUBLISHER, type EventPublisher } from '../domain/ports/event-publisher.js';
 import {
   OUTBOX_REPOSITORY,
-  type OutboxEventId,
+  type OutboxEvent,
   type OutboxRepository,
 } from '../domain/ports/outbox.repository.js';
 import { errorMessage } from '../shared/error-message.js';
@@ -17,10 +13,6 @@ import { withTimeout } from '../shared/with-timeout.js';
  * is down the producer's internal retries could hold the request for tens of seconds.
  */
 export const PUBLISH_NOW_TIMEOUT_MS = 1_000;
-
-export interface PendingOutboxEvent extends EventMessage {
-  id: OutboxEventId;
-}
 
 /**
  * Publishes an outbox event right after the database commit, so the happy path does not
@@ -36,7 +28,7 @@ export class OutboxPublisher {
     @Inject(OUTBOX_REPOSITORY) private readonly outbox: OutboxRepository,
   ) {}
 
-  async tryPublishNow(event: PendingOutboxEvent): Promise<void> {
+  async tryPublishNow(event: OutboxEvent): Promise<void> {
     // Never rejects, so it keeps running safely in the background after a timeout.
     const publishing = this.publishAndDelete(event);
 
@@ -51,7 +43,7 @@ export class OutboxPublisher {
     }
   }
 
-  private async publishAndDelete(event: PendingOutboxEvent): Promise<void> {
+  private async publishAndDelete(event: OutboxEvent): Promise<void> {
     try {
       await this.publisher.publish(event);
       await this.outbox.delete(event.id);

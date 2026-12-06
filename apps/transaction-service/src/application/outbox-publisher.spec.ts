@@ -2,14 +2,10 @@ import { jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import { TOPICS } from '@yape-transactions/event-contracts';
 import type { EventPublisher } from '../domain/ports/event-publisher.js';
-import type { OutboxRepository } from '../domain/ports/outbox.repository.js';
-import {
-  OutboxPublisher,
-  PUBLISH_NOW_TIMEOUT_MS,
-  type PendingOutboxEvent,
-} from './outbox-publisher.js';
+import type { OutboxEvent, OutboxRepository } from '../domain/ports/outbox.repository.js';
+import { OutboxPublisher, PUBLISH_NOW_TIMEOUT_MS } from './outbox-publisher.js';
 
-const EVENT: PendingOutboxEvent = {
+const EVENT: OutboxEvent = {
   id: 42n,
   topic: TOPICS.TRANSACTION_CREATED,
   key: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
@@ -17,8 +13,14 @@ const EVENT: PendingOutboxEvent = {
 };
 
 function setup() {
-  const publisher = { publish: jest.fn<EventPublisher['publish']>(() => Promise.resolve()) };
-  const outbox = { delete: jest.fn<OutboxRepository['delete']>(() => Promise.resolve()) };
+  const publisher = {
+    publish: jest.fn<EventPublisher['publish']>(() => Promise.resolve()),
+    publishBatch: jest.fn<EventPublisher['publishBatch']>(),
+  };
+  const outbox = {
+    delete: jest.fn<OutboxRepository['delete']>(() => Promise.resolve()),
+    processPendingBatch: jest.fn<OutboxRepository['processPendingBatch']>(),
+  };
   const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   return { publisher, outbox, warn, outboxPublisher: new OutboxPublisher(publisher, outbox) };
 }
