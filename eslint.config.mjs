@@ -46,7 +46,8 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    // Config files outside any tsconfig project: lint them without type information.
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs', '**/prisma.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
   prettier,
