@@ -13,10 +13,11 @@ export interface GraphqlResponse<TData> {
 export async function graphql<TData>(
   query: string,
   variables: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
 ): Promise<GraphqlResponse<TData>> {
   const response = await fetch(`${TRANSACTION_SERVICE_URL}/graphql`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify({ query, variables }),
   });
   return (await response.json()) as GraphqlResponse<TData>;
