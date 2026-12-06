@@ -3,80 +3,153 @@ import { Logger } from '@nestjs/common';
 import { TOPICS } from '@yape-transactions/event-contracts';
 import type { EventPublisher } from '../domain/ports/event-publisher.js';
 import type { OutboxEvent, OutboxRepository } from '../domain/ports/outbox.repository.js';
-import { OutboxPublisher, PUBLISH_NOW_TIMEOUT_MS } from './outbox-publisher.js';
+import {
+  MAX_BUFFERED_EVENTS,
+  OutboxPublisher,
+  PUBLISH_BATCH_SIZE,
+  PUBLISH_LINGER_MS,
+  SHUTDOWN_FLUSH_TIMEOUT_MS,
+} from './outbox-publisher.js';
 
-const EVENT: OutboxEvent = {
-  id: 42n,
-  topic: TOPICS.TRANSACTION_CREATED,
-  key: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
-  payload: { value: '120.00' },
-};
+function event(id: number): OutboxEvent {
+  return {
+    id: BigInt(id),
+    topic: TOPICS.TRANSACTION_CREATED,
+    key: `transaction-${id}`,
+    payload: { value: '120.00' },
+  };
+}
+
+function events(count: number, firstId = 1): OutboxEvent[] {
+  return Array.from({ length: count }, (_, index) => event(firstId + index));
+}
 
 function setup() {
   const publisher = {
-    publish: jest.fn<EventPublisher['publish']>(() => Promise.resolve()),
-    publishBatch: jest.fn<EventPublisher['publishBatch']>(),
+    publish: jest.fn<EventPublisher['publish']>(),
+    publishBatch: jest.fn<EventPublisher['publishBatch']>(() => Promise.resolve()),
   };
   const outbox = {
-    delete: jest.fn<OutboxRepository['delete']>(() => Promise.resolve()),
+    deleteMany: jest.fn<OutboxRepository['deleteMany']>(() => Promise.resolve()),
     processPendingBatch: jest.fn<OutboxRepository['processPendingBatch']>(),
   };
   const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   return { publisher, outbox, warn, outboxPublisher: new OutboxPublisher(publisher, outbox) };
 }
 
-describe('OutboxPublisher', () => {
+describe('OutboxPublisher (micro-batches)', () => {
+  beforeEach(() => jest.useFakeTimers());
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
-  it('publishes the event and deletes its outbox row', async () => {
+  it('returns immediately and groups the events enqueued during the linger in one batch', async () => {
     const { publisher, outbox, outboxPublisher } = setup();
+    const batch = events(3);
 
-    await outboxPublisher.tryPublishNow(EVENT);
+    batch.forEach((item) => outboxPublisher.enqueue(item));
+    expect(publisher.publishBatch).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
 
-    expect(publisher.publish).toHaveBeenCalledWith(EVENT);
-    expect(outbox.delete).toHaveBeenCalledWith(EVENT.id);
+    expect(publisher.publishBatch).toHaveBeenCalledTimes(1);
+    expect(publisher.publishBatch).toHaveBeenCalledWith(batch);
+    expect(outbox.deleteMany).toHaveBeenCalledWith([1n, 2n, 3n]);
   });
 
-  it('keeps the outbox row and does not throw when publishing fails', async () => {
-    const { publisher, outbox, warn, outboxPublisher } = setup();
-    publisher.publish.mockRejectedValueOnce(new Error('broker not available'));
+  it(`splits more than ${PUBLISH_BATCH_SIZE} events into several batches`, async () => {
+    const { publisher, outboxPublisher } = setup();
 
-    await expect(outboxPublisher.tryPublishNow(EVENT)).resolves.toBeUndefined();
+    events(PUBLISH_BATCH_SIZE * 2 + 200).forEach((item) => outboxPublisher.enqueue(item));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
 
-    expect(outbox.delete).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        transaction_external_id: EVENT.key,
-        error: 'broker not available',
-      }),
-    );
+    expect(publisher.publishBatch.mock.calls.map(([batch]) => batch.length)).toEqual([
+      PUBLISH_BATCH_SIZE,
+      PUBLISH_BATCH_SIZE,
+      200,
+    ]);
   });
 
-  it('returns after the timeout and finishes the publish in the background', async () => {
-    jest.useFakeTimers();
-    const { publisher, outbox, warn, outboxPublisher } = setup();
-    let completePublish: () => void = () => undefined;
-    publisher.publish.mockReturnValueOnce(
+  it('keeps a single batch in flight; events arriving meanwhile go in the next batch', async () => {
+    const { publisher, outboxPublisher } = setup();
+    let completeFirst: () => void = () => undefined;
+    publisher.publishBatch.mockReturnValueOnce(
       new Promise<void>((resolve) => {
-        completePublish = resolve;
+        completeFirst = resolve;
       }),
     );
 
-    const request = outboxPublisher.tryPublishNow(EVENT);
-    await jest.advanceTimersByTimeAsync(PUBLISH_NOW_TIMEOUT_MS);
-    await request;
+    outboxPublisher.enqueue(event(1));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+    outboxPublisher.enqueue(event(2));
+    outboxPublisher.enqueue(event(3));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS * 10);
 
+    expect(publisher.publishBatch).toHaveBeenCalledTimes(1);
+
+    completeFirst();
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+
+    expect(publisher.publishBatch).toHaveBeenCalledTimes(2);
+    expect(publisher.publishBatch).toHaveBeenLastCalledWith([event(2), event(3)]);
+  });
+
+  it('keeps the rows of a failed batch in the outbox (for the relay) and keeps going', async () => {
+    const { publisher, outbox, warn, outboxPublisher } = setup();
+    publisher.publishBatch.mockRejectedValueOnce(new Error('broker not available'));
+
+    outboxPublisher.enqueue(event(1));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+
+    expect(outbox.deleteMany).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ transaction_external_id: EVENT.key }),
+      expect.objectContaining({ events: 1, error: 'broker not available' }),
     );
-    expect(outbox.delete).not.toHaveBeenCalled();
 
-    completePublish();
-    await jest.advanceTimersByTimeAsync(0);
+    outboxPublisher.enqueue(event(2));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+    expect(outbox.deleteMany).toHaveBeenCalledWith([2n]);
+  });
 
-    expect(outbox.delete).toHaveBeenCalledWith(EVENT.id);
+  it('does not buffer more than the limit; the extra events stay in the outbox', async () => {
+    const { publisher, warn, outboxPublisher } = setup();
+
+    events(MAX_BUFFERED_EVENTS + 1).forEach((item) => outboxPublisher.enqueue(item));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+
+    const published = publisher.publishBatch.mock.calls.reduce(
+      (total, [batch]) => total + batch.length,
+      0,
+    );
+    expect(published).toBe(MAX_BUFFERED_EVENTS);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ max_buffered_events: MAX_BUFFERED_EVENTS }),
+    );
+  });
+
+  it('flushes the buffered events on shutdown and then stops accepting new ones', async () => {
+    const { publisher, outboxPublisher } = setup();
+    outboxPublisher.enqueue(event(1));
+
+    await outboxPublisher.onModuleDestroy();
+    outboxPublisher.enqueue(event(2));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+
+    expect(publisher.publishBatch).toHaveBeenCalledTimes(1);
+    expect(publisher.publishBatch).toHaveBeenCalledWith([event(1)]);
+  });
+
+  it('bounds the shutdown flush in time when Kafka does not answer', async () => {
+    const { publisher, warn, outboxPublisher } = setup();
+    publisher.publishBatch.mockReturnValueOnce(new Promise(() => undefined));
+    outboxPublisher.enqueue(event(1));
+
+    const shutdown = outboxPublisher.onModuleDestroy();
+    await jest.advanceTimersByTimeAsync(SHUTDOWN_FLUSH_TIMEOUT_MS);
+
+    await expect(shutdown).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('Shutdown flush') as string }),
+    );
   });
 });

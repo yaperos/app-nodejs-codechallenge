@@ -14,7 +14,7 @@ type ProcessPendingBatch = OutboxRepository['processPendingBatch'];
 
 function setup(processPendingBatch: ProcessPendingBatch) {
   const outbox = {
-    delete: jest.fn<OutboxRepository['delete']>(),
+    deleteMany: jest.fn<OutboxRepository['deleteMany']>(),
     processPendingBatch: jest.fn<ProcessPendingBatch>(processPendingBatch),
   };
   const publisher = {

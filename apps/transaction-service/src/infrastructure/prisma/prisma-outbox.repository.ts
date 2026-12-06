@@ -26,9 +26,9 @@ interface OutboxRow {
 export class PrismaOutboxRepository implements OutboxRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async delete(id: OutboxEventId): Promise<void> {
-    // deleteMany does not fail when the row is already gone (e.g. the relay published it).
-    await this.prisma.outboxEvent.deleteMany({ where: { id } });
+  async deleteMany(ids: readonly OutboxEventId[]): Promise<void> {
+    // One DELETE per batch. Rows already gone (e.g. published by the relay) are ignored.
+    await this.prisma.outboxEvent.deleteMany({ where: { id: { in: [...ids] } } });
   }
 
   processPendingBatch(

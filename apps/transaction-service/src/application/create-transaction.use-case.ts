@@ -37,7 +37,8 @@ export class CreateTransactionUseCase {
 
   /**
    * Stores the transaction as `pending` together with its `transaction.created` event,
-   * then tries to publish the event right away. It does not wait for the anti-fraud decision.
+   * then hands the event to the micro-batch publisher. It waits neither for Kafka nor for the
+   * anti-fraud decision.
    *
    * With an Idempotency-Key, a retry of the same request returns the transaction created the
    * first time (with its current status) instead of creating a duplicate.
@@ -96,7 +97,8 @@ export class CreateTransactionUseCase {
       event,
       idempotency,
     );
-    await this.outboxPublisher.tryPublishNow({ ...event, id: outbox_event_id });
+    // The event is committed in the outbox: publishing it never delays the response.
+    this.outboxPublisher.enqueue({ ...event, id: outbox_event_id });
 
     return {
       transaction_external_id: transaction.transaction_external_id,

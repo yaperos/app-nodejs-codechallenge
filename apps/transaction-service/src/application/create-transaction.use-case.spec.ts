@@ -58,7 +58,7 @@ function setup() {
     statusName: (id) => STATUS_NAMES[id] ?? 'unknown',
   };
   const outboxPublisher = {
-    tryPublishNow: jest.fn<OutboxPublisher['tryPublishNow']>(() => Promise.resolve()),
+    enqueue: jest.fn<OutboxPublisher['enqueue']>(),
   };
   const useCase = new CreateTransactionUseCase(
     repository,
@@ -108,7 +108,7 @@ describe('CreateTransactionUseCase', () => {
 
     const view = await useCase.execute(COMMAND);
 
-    expect(outboxPublisher.tryPublishNow).toHaveBeenCalledWith(
+    expect(outboxPublisher.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({ id: OUTBOX_EVENT_ID, key: view.transaction_external_id }),
     );
   });
@@ -120,7 +120,7 @@ describe('CreateTransactionUseCase', () => {
       TransactionTypeNotFoundError,
     );
     expect(repository.saveWithOutboxEvent).not.toHaveBeenCalled();
-    expect(outboxPublisher.tryPublishNow).not.toHaveBeenCalled();
+    expect(outboxPublisher.enqueue).not.toHaveBeenCalled();
   });
 
   describe('with an Idempotency-Key', () => {
@@ -144,7 +144,7 @@ describe('CreateTransactionUseCase', () => {
 
       expect(repository.findView).toHaveBeenCalledWith(EXISTING_VIEW.transaction_external_id);
       expect(repository.saveWithOutboxEvent).not.toHaveBeenCalled();
-      expect(outboxPublisher.tryPublishNow).not.toHaveBeenCalled();
+      expect(outboxPublisher.enqueue).not.toHaveBeenCalled();
     });
 
     it('rejects a key reused with a different request', async () => {
@@ -167,7 +167,7 @@ describe('CreateTransactionUseCase', () => {
       );
 
       await expect(useCase.execute(COMMAND, IDEMPOTENCY_KEY)).resolves.toEqual(EXISTING_VIEW);
-      expect(outboxPublisher.tryPublishNow).not.toHaveBeenCalled();
+      expect(outboxPublisher.enqueue).not.toHaveBeenCalled();
     });
 
     it('rejects the loser of a race whose request differs from the winner', async () => {

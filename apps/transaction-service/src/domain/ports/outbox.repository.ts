@@ -16,8 +16,8 @@ export interface PendingBatchOptions {
 }
 
 export interface OutboxRepository {
-  /** Removes a published event. Deleting a row that no longer exists is not an error. */
-  delete(id: OutboxEventId): Promise<void>;
+  /** Removes published events. Ids whose rows no longer exist are ignored. */
+  deleteMany(ids: readonly OutboxEventId[]): Promise<void>;
 
   /**
    * In a single database transaction: locks up to `limit` pending events (skipping the rows
