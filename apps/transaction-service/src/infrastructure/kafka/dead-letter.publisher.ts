@@ -8,7 +8,7 @@ const DEAD_LETTER_SUFFIX = '.dlq';
 const ACKS_ALL_REPLICAS = -1;
 
 /**
- * Copies a poison message, untouched (its value may not even be valid JSON), to the
+ * Copies a message that cannot be processed, untouched (its value may not even be valid JSON), to the
  * dead-letter topic. The headers keep the context needed to diagnose it and to re-inject it
  * into the original topic once the cause is fixed.
  */
@@ -25,7 +25,7 @@ export class DeadLetterPublisher implements DeadLetterSink, OnModuleDestroy {
     });
   }
 
-  async publish(message: ConsumedMessage, error: Error): Promise<void> {
+  async publish(message: ConsumedMessage, error: Error, attempts: number): Promise<void> {
     await this.connect();
     await this.producer.send({
       topic: `${message.topic}${DEAD_LETTER_SUFFIX}`,
@@ -40,6 +40,7 @@ export class DeadLetterPublisher implements DeadLetterSink, OnModuleDestroy {
             'x-original-offset': message.offset,
             'x-error-type': error.name,
             'x-error-message': error.message,
+            'x-attempts': String(attempts),
             'x-failed-at': new Date().toISOString(),
           },
         },

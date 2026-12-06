@@ -4,6 +4,7 @@ import type { Topic } from '@yape-transactions/event-contracts';
 import { Kafka, type Consumer } from 'kafkajs';
 import type { EnvironmentVariables } from '../../config/environment.js';
 import { errorMessage } from '../../shared/error-message.js';
+import { isDeterministicError } from '../prisma/deterministic-error.js';
 import { sleep } from '../../shared/sleep.js';
 import { DeadLetterPublisher } from './dead-letter.publisher.js';
 import { KAFKA_CLIENT } from './kafka.module.js';
@@ -36,7 +37,7 @@ export class KafkaSubscriber implements OnModuleDestroy {
     config: ConfigService<EnvironmentVariables, true>,
     deadLetters: DeadLetterPublisher,
   ) {
-    this.processor = new MessageProcessor(deadLetters);
+    this.processor = new MessageProcessor(deadLetters, isDeterministicError);
     this.partitionsConcurrency = config.get('KAFKA_PARTITIONS_CONCURRENCY', { infer: true });
     this.consumer = kafka.consumer({ groupId: config.get('KAFKA_GROUP_ID', { infer: true }) });
     this.consumer.on(this.consumer.events.CRASH, (event) => {

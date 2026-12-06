@@ -10,6 +10,11 @@ export const CONSUMER_RETRY_MAX_DELAY_MS = 30_000;
  * timeout (30 s by default); otherwise the broker would expel it from the group.
  */
 export const HEARTBEAT_INTERVAL_MS = 3_000;
+/**
+ * Attempts given to an error that retrying cannot fix before its message goes to the DLQ
+ * (about 7.5 s of backoff): a few, in case it was misclassified.
+ */
+export const MAX_DETERMINISTIC_ATTEMPTS = 5;
 
 export interface ConsumedMessage {
   topic: string;
@@ -22,8 +27,11 @@ export interface ConsumedMessage {
 export type MessageHandler = (message: ConsumedMessage) => Promise<void>;
 
 export interface DeadLetterSink {
-  publish(message: ConsumedMessage, error: Error): Promise<void>;
+  publish(message: ConsumedMessage, error: Error, attempts: number): Promise<void>;
 }
+
+/** Tells the errors that retrying can never fix (see isDeterministicError). */
+export type DeterministicErrorCheck = (error: unknown) => error is Error;
 
 export interface ProcessingContext {
   heartbeat: () => Promise<void>;
@@ -35,17 +43,23 @@ export interface ProcessingContext {
  * committed; throwing means it is not, and Kafka delivers it again.
  *
  * - Poison message (InvalidEventError): retrying will never fix it, so it goes to the
- *   dead-letter queue and does not block the partition.
- * - Any other error (database or Kafka down, timeout, or even a bug): the message is valid,
- *   so it is retried with exponential backoff and no attempt limit. Blocking the partition is
- *   correct here: the next messages would fail the same way, and once the infrastructure is
- *   back nothing has been lost. Sending them to the DLQ would leave transactions pending forever.
+ *   dead-letter queue at once and does not block the partition.
+ * - Deterministic error (the data violates a database rule, or a bug): the message is valid but
+ *   fails the same way every time. After MAX_DETERMINISTIC_ATTEMPTS it goes to the DLQ, so one
+ *   message does not hold back every transaction of its partition.
+ * - Any other error (database or Kafka down, timeout, unknown): retried with exponential backoff
+ *   and no attempt limit. Blocking the partition is correct here: the next messages would fail
+ *   the same way, and once the infrastructure is back nothing has been lost. Sending them to the
+ *   DLQ would leave transactions pending.
+ *
+ * If publishing to the DLQ fails, the message is retried like any other error: it is never lost.
  */
 export class MessageProcessor {
   private readonly logger = new Logger(MessageProcessor.name);
 
   constructor(
     private readonly deadLetters: DeadLetterSink,
+    private readonly isDeterministic: DeterministicErrorCheck,
     private readonly sleep: (milliseconds: number) => Promise<void> = defaultSleep,
   ) {}
 
@@ -58,7 +72,7 @@ export class MessageProcessor {
 
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await this.handleOnce(message, handler);
+        await this.handleOnce(message, handler, attempt);
         return;
       } catch (error) {
         // On shutdown the offset stays uncommitted: the message is processed again on restart.
@@ -67,10 +81,7 @@ export class MessageProcessor {
         }
         this.logger.error({
           message: 'Failed to process a Kafka message; retrying',
-          topic: message.topic,
-          partition: message.partition,
-          offset: message.offset,
-          transactionExternalId: message.key,
+          ...this.describe(message),
           attempt,
           retryInMs: delayMs,
           error: errorMessage(error),
@@ -85,24 +96,46 @@ export class MessageProcessor {
     }
   }
 
-  /** A poison message is moved to the DLQ; if that fails, the error is retried like any other. */
-  private async handleOnce(message: ConsumedMessage, handler: MessageHandler): Promise<void> {
+  /** Runs the handler once; returns when the message is done (processed or dead-lettered). */
+  private async handleOnce(
+    message: ConsumedMessage,
+    handler: MessageHandler,
+    attempt: number,
+  ): Promise<void> {
     try {
       await handler(message);
     } catch (error) {
-      if (!(error instanceof InvalidEventError)) {
-        throw error;
+      if (error instanceof InvalidEventError) {
+        await this.deadLetters.publish(message, error, attempt);
+        this.logger.warn({
+          message: 'Invalid message sent to the dead-letter queue',
+          ...this.describe(message),
+          error: error.message,
+        });
+        return;
       }
-      await this.deadLetters.publish(message, error);
-      this.logger.warn({
-        message: 'Invalid message sent to the dead-letter queue',
-        topic: message.topic,
-        partition: message.partition,
-        offset: message.offset,
-        transactionExternalId: message.key,
-        error: error.message,
-      });
+      if (attempt >= MAX_DETERMINISTIC_ATTEMPTS && this.isDeterministic(error)) {
+        await this.deadLetters.publish(message, error, attempt);
+        this.logger.error({
+          message: 'Message failed the same way on every attempt; sent to the dead-letter queue',
+          ...this.describe(message),
+          attempts: attempt,
+          error: error.message,
+          deadLettered: true,
+        });
+        return;
+      }
+      throw error;
     }
+  }
+
+  private describe(message: ConsumedMessage) {
+    return {
+      topic: message.topic,
+      partition: message.partition,
+      offset: message.offset,
+      transactionExternalId: message.key,
+    };
   }
 
   /** Sleeps in heartbeat-sized steps. A failing heartbeat (e.g. a rebalance) is thrown. */

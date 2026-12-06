@@ -4,6 +4,7 @@ import { InvalidEventError } from '../../shared/invalid-event.error.js';
 import {
   CONSUMER_RETRY_MAX_DELAY_MS,
   HEARTBEAT_INTERVAL_MS,
+  MAX_DETERMINISTIC_ATTEMPTS,
   MessageProcessor,
   type ConsumedMessage,
   type DeadLetterSink,
@@ -18,6 +19,10 @@ const MESSAGE: ConsumedMessage = {
   value: '{"value":"120.00"}',
 };
 
+/** Stands in for a data error that fails the same way every time (e.g. a violated constraint). */
+class DataError extends Error {}
+const isDeterministic = (error: unknown): error is Error => error instanceof DataError;
+
 function setup(options: { stopping?: () => boolean } = {}) {
   const deadLetters = { publish: jest.fn<DeadLetterSink['publish']>(() => Promise.resolve()) };
   const sleeps: number[] = [];
@@ -31,7 +36,12 @@ function setup(options: { stopping?: () => boolean } = {}) {
   };
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-  return { deadLetters, sleeps, context, processor: new MessageProcessor(deadLetters, sleep) };
+  return {
+    deadLetters,
+    sleeps,
+    context,
+    processor: new MessageProcessor(deadLetters, isDeterministic, sleep),
+  };
 }
 
 /** A handler that fails `failures` times before succeeding. */
@@ -63,7 +73,7 @@ describe('MessageProcessor', () => {
     await expect(processor.process(MESSAGE, handler, context)).resolves.toBeUndefined();
 
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(deadLetters.publish).toHaveBeenCalledWith(MESSAGE, poison);
+    expect(deadLetters.publish).toHaveBeenCalledWith(MESSAGE, poison, 1);
     expect(sleeps).toEqual([]);
   });
 
@@ -77,6 +87,44 @@ describe('MessageProcessor', () => {
     expect(sleeps).toEqual([500, 1_000, 2_000]);
     expect(context.heartbeat).toHaveBeenCalledTimes(3);
     expect(deadLetters.publish).not.toHaveBeenCalled();
+  });
+
+  it(`sends a deterministic error to the DLQ after ${MAX_DETERMINISTIC_ATTEMPTS} attempts`, async () => {
+    const { deadLetters, sleeps, context, processor } = setup();
+    const dataError = new DataError('violates check constraint');
+    const handler = jest.fn<MessageHandler>(() => Promise.reject(dataError));
+
+    await expect(processor.process(MESSAGE, handler, context)).resolves.toBeUndefined();
+
+    expect(handler).toHaveBeenCalledTimes(MAX_DETERMINISTIC_ATTEMPTS);
+    // 500 ms → 1 s → 2 s → 4 s between the attempts (the waits are split into heartbeat steps).
+    expect(sleeps.reduce((total, step) => total + step, 0)).toBe(500 + 1_000 + 2_000 + 4_000);
+    expect(deadLetters.publish).toHaveBeenCalledWith(
+      MESSAGE,
+      dataError,
+      MAX_DETERMINISTIC_ATTEMPTS,
+    );
+  });
+
+  it('processes the message if a deterministic-looking error goes away before the limit', async () => {
+    const { deadLetters, processor, context } = setup();
+    const handler = failingHandler(2, () => new DataError('violates check constraint'));
+
+    await processor.process(MESSAGE, handler, context);
+
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(deadLetters.publish).not.toHaveBeenCalled();
+  });
+
+  it('keeps retrying a deterministic error while the DLQ is unavailable', async () => {
+    const { deadLetters, processor, context } = setup();
+    deadLetters.publish.mockRejectedValueOnce(new Error('broker not available'));
+    const handler = jest.fn<MessageHandler>(() => Promise.reject(new DataError('bad data')));
+
+    await processor.process(MESSAGE, handler, context);
+
+    expect(handler).toHaveBeenCalledTimes(MAX_DETERMINISTIC_ATTEMPTS + 1);
+    expect(deadLetters.publish).toHaveBeenCalledTimes(2);
   });
 
   it('caps the backoff and keeps heartbeating during long waits', async () => {

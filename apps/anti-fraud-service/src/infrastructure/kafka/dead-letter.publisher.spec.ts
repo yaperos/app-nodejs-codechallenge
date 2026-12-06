@@ -22,6 +22,7 @@ describe('DeadLetterPublisher', () => {
         value: '{not json',
       },
       new InvalidEventError('Message value is not valid JSON'),
+      1,
     );
 
     expect(producer.send).toHaveBeenCalledWith({
@@ -37,6 +38,7 @@ describe('DeadLetterPublisher', () => {
             'x-original-offset': '7',
             'x-error-type': 'InvalidEventError',
             'x-error-message': 'Message value is not valid JSON',
+            'x-attempts': '1',
             'x-failed-at': expect.any(String) as string,
           },
         },
