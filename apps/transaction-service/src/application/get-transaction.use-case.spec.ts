@@ -84,4 +84,34 @@ describe('GetTransactionUseCase', () => {
     await expect(useCase.execute(ID)).resolves.toEqual(PENDING_VIEW);
     expect(warn).toHaveBeenCalledTimes(2);
   });
+
+  describe('cache stampede (single-flight)', () => {
+    it('shares one database read and one cache fill among concurrent misses of a transaction', async () => {
+      const { repository, cache, useCase } = setup({ stored: PENDING_VIEW });
+      let completeRead: (view: TransactionView) => void = () => undefined;
+      repository.findView.mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeRead = resolve;
+        }),
+      );
+
+      const requests = Array.from({ length: 100 }, () => useCase.execute(ID));
+      // Let every request miss the cache before the database answers.
+      await new Promise((resolve) => setImmediate(resolve));
+      completeRead(PENDING_VIEW);
+
+      await expect(Promise.all(requests)).resolves.toEqual(Array(100).fill(PENDING_VIEW));
+      expect(cache.get).toHaveBeenCalledTimes(100);
+      expect(repository.findView).toHaveBeenCalledTimes(1);
+      expect(cache.setIfAbsent).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads each transaction separately', async () => {
+      const { repository, useCase } = setup({ stored: PENDING_VIEW });
+
+      await Promise.all([useCase.execute(ID), useCase.execute(crypto.randomUUID())]);
+
+      expect(repository.findView).toHaveBeenCalledTimes(2);
+    });
+  });
 });

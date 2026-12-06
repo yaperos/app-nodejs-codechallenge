@@ -11,6 +11,7 @@ import {
 import { TRANSACTION_STATUS_ID } from '../domain/transaction-status.js';
 import type { TransactionView } from '../domain/transaction-view.js';
 import { errorMessage } from '../shared/error-message.js';
+import { SingleFlight } from './single-flight.js';
 import { ttlFor } from './transaction-cache.policy.js';
 
 /**
@@ -20,6 +21,8 @@ import { ttlFor } from './transaction-cache.policy.js';
 @Injectable()
 export class GetTransactionUseCase {
   private readonly logger = new Logger(GetTransactionUseCase.name);
+  /** Concurrent misses of the same transaction share one database read and one cache fill. */
+  private readonly loads = new SingleFlight<TransactionView | null>();
 
   constructor(
     @Inject(TRANSACTION_REPOSITORY) private readonly transactions: TransactionRepository,
@@ -34,6 +37,12 @@ export class GetTransactionUseCase {
       return cached;
     }
 
+    return this.loads.run(transaction_external_id, () =>
+      this.loadAndFillCache(transaction_external_id),
+    );
+  }
+
+  private async loadAndFillCache(transaction_external_id: string): Promise<TransactionView | null> {
     const view = await this.transactions.findView(transaction_external_id);
     if (view) {
       await this.fillCache(view);
