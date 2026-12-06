@@ -29,30 +29,30 @@ export class PrismaTransactionRepository implements TransactionRepository {
       return await this.prisma.$transaction(async (tx) => {
         await tx.transaction.create({
           data: {
-            transaction_external_id: transaction.transaction_external_id,
-            account_external_id_debit: transaction.account_external_id_debit,
-            account_external_id_credit: transaction.account_external_id_credit,
-            transaction_type_id: transaction.transaction_type_id,
-            transaction_status_id: transaction.transaction_status_id,
+            transactionExternalId: transaction.transactionExternalId,
+            accountExternalIdDebit: transaction.accountExternalIdDebit,
+            accountExternalIdCredit: transaction.accountExternalIdCredit,
+            transactionTypeId: transaction.transactionTypeId,
+            transactionStatusId: transaction.transactionStatusId,
             value: transaction.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-            idempotency_key: idempotency?.key ?? null,
-            request_hash: idempotency?.request_hash ?? null,
+            idempotencyKey: idempotency?.key ?? null,
+            requestHash: idempotency?.requestHash ?? null,
             // Same instant as the event payload.
-            created_at: transaction.created_at,
-            updated_at: transaction.created_at,
+            createdAt: transaction.createdAt,
+            updatedAt: transaction.createdAt,
           },
         });
 
-        const outbox_event = await tx.outboxEvent.create({
+        const outboxEvent = await tx.outboxEvent.create({
           data: {
             topic: event.topic,
-            event_key: event.key,
+            eventKey: event.key,
             payload: event.payload,
           },
           select: { id: true },
         });
 
-        return outbox_event.id;
+        return outboxEvent.id;
       });
     } catch (error) {
       // The only other unique constraint of `transactions` is its primary key, an
@@ -68,19 +68,19 @@ export class PrismaTransactionRepository implements TransactionRepository {
 
   async findByIdempotencyKey(key: string): Promise<IdempotentTransactionRef | null> {
     const row = await this.prisma.transaction.findUnique({
-      where: { idempotency_key: key },
-      select: { transaction_external_id: true, request_hash: true },
+      where: { idempotencyKey: key },
+      select: { transactionExternalId: true, requestHash: true },
     });
 
-    return row?.request_hash
-      ? { transaction_external_id: row.transaction_external_id, request_hash: row.request_hash }
+    return row?.requestHash
+      ? { transactionExternalId: row.transactionExternalId, requestHash: row.requestHash }
       : null;
   }
 
-  async findView(transaction_external_id: string): Promise<TransactionView | null> {
+  async findView(transactionExternalId: string): Promise<TransactionView | null> {
     const row = await this.prisma.transaction.findUnique({
-      where: { transaction_external_id },
-      include: { transaction_type: true, transaction_status: true },
+      where: { transactionExternalId },
+      include: { transactionType: true, transactionStatus: true },
     });
 
     if (!row) {
@@ -88,23 +88,23 @@ export class PrismaTransactionRepository implements TransactionRepository {
     }
 
     return {
-      transaction_external_id: row.transaction_external_id,
-      transaction_type_name: row.transaction_type.name,
-      transaction_status_name: row.transaction_status.name,
+      transactionExternalId: row.transactionExternalId,
+      transactionTypeName: row.transactionType.name,
+      transactionStatusName: row.transactionStatus.name,
       value: row.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-      created_at: row.created_at.toISOString(),
+      createdAt: row.createdAt.toISOString(),
     };
   }
 
   async updateStatusIfPending(
-    transaction_external_id: string,
-    transaction_status_id: TransactionStatusId,
+    transactionExternalId: string,
+    transactionStatusId: TransactionStatusId,
   ): Promise<boolean> {
     // Conditional UPDATE: a duplicate decision or a transaction already in a final status
     // updates 0 rows, with no locks and no read-before-write.
     const result = await this.prisma.transaction.updateMany({
-      where: { transaction_external_id, transaction_status_id: TRANSACTION_STATUS_ID.PENDING },
-      data: { transaction_status_id, updated_at: new Date() },
+      where: { transactionExternalId, transactionStatusId: TRANSACTION_STATUS_ID.PENDING },
+      data: { transactionStatusId, updatedAt: new Date() },
     });
     return result.count === 1;
   }

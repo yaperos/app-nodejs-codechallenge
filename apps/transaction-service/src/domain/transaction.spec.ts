@@ -7,9 +7,9 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 function newTransaction(value: string): NewTransaction {
   return {
-    account_external_id_debit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
-    account_external_id_credit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-    transaction_type_id: 1,
+    accountExternalIdDebit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
+    accountExternalIdCredit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    transactionTypeId: 1,
     value: new Decimal(value),
   };
 }
@@ -20,16 +20,16 @@ describe('Transaction', () => {
       const before = Date.now();
       const transaction = Transaction.create(newTransaction('120'));
 
-      expect(transaction.transaction_external_id).toMatch(UUID_V7);
-      expect(transaction.transaction_status_id).toBe(TRANSACTION_STATUS_ID.PENDING);
-      expect(transaction.created_at.getTime()).toBeGreaterThanOrEqual(before);
+      expect(transaction.transactionExternalId).toMatch(UUID_V7);
+      expect(transaction.transactionStatusId).toBe(TRANSACTION_STATUS_ID.PENDING);
+      expect(transaction.createdAt.getTime()).toBeGreaterThanOrEqual(before);
     });
 
     it('generates a different id for each transaction', () => {
       const first = Transaction.create(newTransaction('1'));
       const second = Transaction.create(newTransaction('1'));
 
-      expect(first.transaction_external_id).not.toBe(second.transaction_external_id);
+      expect(first.transactionExternalId).not.toBe(second.transactionExternalId);
     });
 
     it.each(['0.01', '1000', '1000.01', '999999999999.99'])('accepts %s', (value) => {
@@ -51,12 +51,12 @@ describe('Transaction', () => {
       const transaction = Transaction.create(newTransaction('1000.1'));
 
       expect(transaction.toCreatedEvent()).toEqual({
-        transaction_external_id: transaction.transaction_external_id,
-        account_external_id_debit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
-        account_external_id_credit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-        transaction_type_id: 1,
+        transactionExternalId: transaction.transactionExternalId,
+        accountExternalIdDebit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
+        accountExternalIdCredit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        transactionTypeId: 1,
         value: '1000.10',
-        created_at: transaction.created_at.toISOString(),
+        createdAt: transaction.createdAt.toISOString(),
       });
     });
   });

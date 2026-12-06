@@ -4,7 +4,7 @@ export const EVENT_PUBLISHER = Symbol('EVENT_PUBLISHER');
 
 export interface EventMessage {
   topic: Topic;
-  /** Kafka key (`transaction_external_id`): keeps the events of a transaction ordered. */
+  /** Kafka key (`transactionExternalId`): keeps the events of a transaction ordered. */
   key: string;
   payload: object;
 }

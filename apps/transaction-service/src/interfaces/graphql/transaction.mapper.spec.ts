@@ -14,9 +14,9 @@ describe('transaction mapper', () => {
     const command = toCreateTransactionCommand(input);
 
     expect(command).toMatchObject({
-      account_external_id_debit: input.accountExternalIdDebit,
-      account_external_id_credit: input.accountExternalIdCredit,
-      transaction_type_id: 1,
+      accountExternalIdDebit: input.accountExternalIdDebit,
+      accountExternalIdCredit: input.accountExternalIdCredit,
+      transactionTypeId: 1,
     });
     expect(command.value.toFixed(2)).toBe('1000.01');
   });
@@ -34,15 +34,15 @@ describe('transaction mapper', () => {
 
   it('maps the read model to the contract output', () => {
     const view: TransactionView = {
-      transaction_external_id: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
-      transaction_type_name: 'Transferencia',
-      transaction_status_name: 'pending',
+      transactionExternalId: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
+      transactionTypeName: 'Transferencia',
+      transactionStatusName: 'pending',
       value: '120.50',
-      created_at: '2026-12-06T12:00:00.000Z',
+      createdAt: '2026-12-06T12:00:00.000Z',
     };
 
     expect(toTransactionModel(view)).toEqual({
-      transactionExternalId: view.transaction_external_id,
+      transactionExternalId: view.transactionExternalId,
       transactionType: { name: 'Transferencia' },
       transactionStatus: { name: 'pending' },
       value: 120.5,

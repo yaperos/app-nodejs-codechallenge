@@ -16,7 +16,7 @@ import { PrismaOutboxRepository } from './prisma-outbox.repository.js';
 import { PrismaTransactionRepository } from './prisma-transaction.repository.js';
 import { PrismaService } from './prisma.service.js';
 
-const NO_MIN_AGE = { min_age_ms: 0, limit: 100 };
+const NO_MIN_AGE = { minAgeMs: 0, limit: 100 };
 /** Keeps the first batch's transaction open long enough for the second one to overlap. */
 const SLOW_PUBLISH_MS = 500;
 
@@ -52,17 +52,17 @@ describe('Outbox relay batches (Postgres + Kafka)', () => {
     const keys: string[] = [];
     for (let index = 0; index < count; index += 1) {
       const transaction = Transaction.create({
-        account_external_id_debit: crypto.randomUUID(),
-        account_external_id_credit: crypto.randomUUID(),
-        transaction_type_id: 1,
+        accountExternalIdDebit: crypto.randomUUID(),
+        accountExternalIdCredit: crypto.randomUUID(),
+        transactionTypeId: 1,
         value: new Decimal('10'),
       });
       await transactions.saveWithOutboxEvent(transaction, {
         topic: TOPICS.TRANSACTION_CREATED,
-        key: transaction.transaction_external_id,
+        key: transaction.transactionExternalId,
         payload: transaction.toCreatedEvent(),
       });
-      keys.push(transaction.transaction_external_id);
+      keys.push(transaction.transactionExternalId);
     }
     return keys;
   }
@@ -83,7 +83,7 @@ describe('Outbox relay batches (Postgres + Kafka)', () => {
   it('leaves recent events to the immediate publish (minimum age)', async () => {
     await storePendingEvents(1);
 
-    const published = await outbox.processPendingBatch({ min_age_ms: 60_000, limit: 100 }, () =>
+    const published = await outbox.processPendingBatch({ minAgeMs: 60_000, limit: 100 }, () =>
       Promise.resolve(),
     );
 
@@ -112,8 +112,8 @@ describe('Outbox relay batches (Postgres + Kafka)', () => {
     };
 
     const counts = await Promise.all([
-      outbox.processPendingBatch({ min_age_ms: 0, limit: 15 }, slowPublish),
-      outbox.processPendingBatch({ min_age_ms: 0, limit: 15 }, slowPublish),
+      outbox.processPendingBatch({ minAgeMs: 0, limit: 15 }, slowPublish),
+      outbox.processPendingBatch({ minAgeMs: 0, limit: 15 }, slowPublish),
     ]);
 
     // Both relays worked at the same time on disjoint rows: every event exactly once.

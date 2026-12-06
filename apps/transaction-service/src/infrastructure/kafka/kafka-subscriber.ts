@@ -43,7 +43,7 @@ export class KafkaSubscriber implements OnModuleDestroy {
       this.logger.error({
         message: 'Kafka consumer crashed',
         error: event.payload.error.message,
-        will_restart: event.payload.restart,
+        willRestart: event.payload.restart,
       });
     });
   }
@@ -87,7 +87,7 @@ export class KafkaSubscriber implements OnModuleDestroy {
           message: 'Could not start the Kafka consumer; retrying',
           topic,
           error: errorMessage(error),
-          retry_in_ms: CONSUMER_START_RETRY_DELAY_MS,
+          retryInMs: CONSUMER_START_RETRY_DELAY_MS,
         });
         await sleep(CONSUMER_START_RETRY_DELAY_MS);
       }

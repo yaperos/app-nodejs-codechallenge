@@ -123,8 +123,8 @@ export class OutboxPublisher implements OnModuleDestroy {
     this.lastBufferFullWarningAt = now;
     this.logger.warn({
       message: 'Publish buffer full; events stay in the outbox for the relay',
-      transaction_external_id: event.key,
-      max_buffered_events: MAX_BUFFERED_EVENTS,
+      transactionExternalId: event.key,
+      maxBufferedEvents: MAX_BUFFERED_EVENTS,
     });
   }
 }

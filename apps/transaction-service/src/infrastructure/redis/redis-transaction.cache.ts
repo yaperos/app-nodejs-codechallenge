@@ -4,10 +4,14 @@ import type { TransactionCache } from '../../domain/ports/transaction-cache.js';
 import type { TransactionView } from '../../domain/transaction-view.js';
 import { REDIS_CLIENT } from './redis.module.js';
 
-const KEY_PREFIX = 'transaction:';
+/**
+ * Versioned with the shape of the cached view: when the shape changes, the version changes, so
+ * an entry written by an older release is never read as the new shape (it simply expires).
+ */
+const KEY_PREFIX = 'transaction:v2:';
 
-function cacheKey(transaction_external_id: string): string {
-  return `${KEY_PREFIX}${transaction_external_id}`;
+export function cacheKey(transactionExternalId: string): string {
+  return `${KEY_PREFIX}${transactionExternalId}`;
 }
 
 @Injectable()
@@ -16,8 +20,8 @@ export class RedisTransactionCache implements TransactionCache {
 
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
-  async get(transaction_external_id: string): Promise<TransactionView | null> {
-    const cached = await this.redis.get(cacheKey(transaction_external_id));
+  async get(transactionExternalId: string): Promise<TransactionView | null> {
+    const cached = await this.redis.get(cacheKey(transactionExternalId));
     if (cached === null) {
       return null;
     }
@@ -26,29 +30,29 @@ export class RedisTransactionCache implements TransactionCache {
       return JSON.parse(cached) as TransactionView;
     } catch {
       // A corrupt entry is treated as a miss: the caller reads the database and refills it.
-      this.logger.warn({ message: 'Ignoring a corrupt cache entry', transaction_external_id });
+      this.logger.warn({ message: 'Ignoring a corrupt cache entry', transactionExternalId });
       return null;
     }
   }
 
-  async setIfAbsent(view: TransactionView, ttl_seconds: number): Promise<void> {
+  async setIfAbsent(view: TransactionView, ttlSeconds: number): Promise<void> {
     // NX: a reader never overwrites a status written by the decision consumer.
     await this.redis.set(
-      cacheKey(view.transaction_external_id),
+      cacheKey(view.transactionExternalId),
       JSON.stringify(view),
       'EX',
-      ttl_seconds,
+      ttlSeconds,
       'NX',
     );
   }
 
-  async refreshIfPresent(view: TransactionView, ttl_seconds: number): Promise<void> {
+  async refreshIfPresent(view: TransactionView, ttlSeconds: number): Promise<void> {
     // XX: only transactions somebody queried are kept in the cache.
     await this.redis.set(
-      cacheKey(view.transaction_external_id),
+      cacheKey(view.transactionExternalId),
       JSON.stringify(view),
       'EX',
-      ttl_seconds,
+      ttlSeconds,
       'XX',
     );
   }

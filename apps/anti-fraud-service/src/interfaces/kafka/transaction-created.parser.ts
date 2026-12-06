@@ -20,11 +20,11 @@ export function parseTransactionCreatedEvent(raw: string | null): TransactionCre
   }
 
   return {
-    transaction_external_id: readUuid(fields, 'transaction_external_id'),
-    account_external_id_debit: readUuid(fields, 'account_external_id_debit'),
-    account_external_id_credit: readUuid(fields, 'account_external_id_credit'),
-    transaction_type_id: readPositiveInteger(fields, 'transaction_type_id'),
+    transactionExternalId: readUuid(fields, 'transactionExternalId'),
+    accountExternalIdDebit: readUuid(fields, 'accountExternalIdDebit'),
+    accountExternalIdCredit: readUuid(fields, 'accountExternalIdCredit'),
+    transactionTypeId: readPositiveInteger(fields, 'transactionTypeId'),
     value,
-    created_at: readIsoDate(fields, 'created_at'),
+    createdAt: readIsoDate(fields, 'createdAt'),
   };
 }

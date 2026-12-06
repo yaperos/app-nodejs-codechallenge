@@ -1,5 +1,5 @@
 /**
- * Kafka topics. Each event is keyed by `transaction_external_id`, which keeps
+ * Kafka topics. Each event is keyed by its `transactionExternalId`, which keeps
  * the events of a transaction ordered within a partition.
  *
  * Keep in sync with docker/kafka/create-topics.sh, which creates them.

@@ -45,33 +45,33 @@ export class CreateTransactionUseCase {
    */
   async execute(
     command: CreateTransactionCommand,
-    idempotency_key?: string,
+    idempotencyKey?: string,
   ): Promise<TransactionView> {
-    const type_name = this.catalog.findTypeName(command.transaction_type_id);
-    if (type_name === undefined) {
-      throw new TransactionTypeNotFoundError(command.transaction_type_id);
+    const typeName = this.catalog.findTypeName(command.transactionTypeId);
+    if (typeName === undefined) {
+      throw new TransactionTypeNotFoundError(command.transactionTypeId);
     }
 
-    if (idempotency_key === undefined) {
-      return this.create(command, type_name);
+    if (idempotencyKey === undefined) {
+      return this.create(command, typeName);
     }
 
     const idempotency: IdempotencyRecord = {
-      key: idempotency_key,
-      request_hash: requestHash(command),
+      key: idempotencyKey,
+      requestHash: requestHash(command),
     };
 
-    const previous = await this.transactions.findByIdempotencyKey(idempotency_key);
+    const previous = await this.transactions.findByIdempotencyKey(idempotencyKey);
     if (previous) {
       return this.replay(previous, idempotency);
     }
 
     try {
-      return await this.create(command, type_name, idempotency);
+      return await this.create(command, typeName, idempotency);
     } catch (error) {
       // A concurrent request with the same key was stored first: answer like a retry.
       if (error instanceof IdempotencyKeyTakenError) {
-        const winner = await this.transactions.findByIdempotencyKey(idempotency_key);
+        const winner = await this.transactions.findByIdempotencyKey(idempotencyKey);
         if (winner) {
           return this.replay(winner, idempotency);
         }
@@ -82,30 +82,30 @@ export class CreateTransactionUseCase {
 
   private async create(
     command: CreateTransactionCommand,
-    type_name: string,
+    typeName: string,
     idempotency?: IdempotencyRecord,
   ): Promise<TransactionView> {
     const transaction = Transaction.create(command);
     const event: EventMessage = {
       topic: TOPICS.TRANSACTION_CREATED,
-      key: transaction.transaction_external_id,
+      key: transaction.transactionExternalId,
       payload: transaction.toCreatedEvent(),
     };
 
-    const outbox_event_id = await this.transactions.saveWithOutboxEvent(
+    const outboxEventId = await this.transactions.saveWithOutboxEvent(
       transaction,
       event,
       idempotency,
     );
     // The event is committed in the outbox: publishing it never delays the response.
-    this.outboxPublisher.enqueue({ ...event, id: outbox_event_id });
+    this.outboxPublisher.enqueue({ ...event, id: outboxEventId });
 
     return {
-      transaction_external_id: transaction.transaction_external_id,
-      transaction_type_name: type_name,
-      transaction_status_name: this.catalog.statusName(transaction.transaction_status_id),
+      transactionExternalId: transaction.transactionExternalId,
+      transactionTypeName: typeName,
+      transactionStatusName: this.catalog.statusName(transaction.transactionStatusId),
       value: transaction.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-      created_at: transaction.created_at.toISOString(),
+      createdAt: transaction.createdAt.toISOString(),
     };
   }
 
@@ -114,13 +114,13 @@ export class CreateTransactionUseCase {
     previous: IdempotentTransactionRef,
     idempotency: IdempotencyRecord,
   ): Promise<TransactionView> {
-    if (previous.request_hash !== idempotency.request_hash) {
+    if (previous.requestHash !== idempotency.requestHash) {
       throw new IdempotencyKeyConflictError();
     }
 
-    const view = await this.transactions.findView(previous.transaction_external_id);
+    const view = await this.transactions.findView(previous.transactionExternalId);
     if (!view) {
-      throw new Error(`Transaction ${previous.transaction_external_id} disappeared`);
+      throw new Error(`Transaction ${previous.transactionExternalId} disappeared`);
     }
     return view;
   }

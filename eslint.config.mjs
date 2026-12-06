@@ -4,21 +4,18 @@ import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 /**
- * Naming rules. Attributes and variables that mirror database columns, event payloads
- * or the cache model use snake_case; the public API contract uses camelCase.
+ * Naming rules: camelCase everywhere in the code. snake_case only exists in the database, and
+ * Prisma translates it (@map in schema.prisma); raw SQL aliases its columns to camelCase.
  */
 const namingConvention = [
   'error',
   { selector: 'default', format: ['camelCase'] },
-  { selector: 'variable', format: ['camelCase', 'snake_case', 'UPPER_CASE'] },
-  {
-    selector: 'parameter',
-    format: ['camelCase', 'snake_case'],
-    leadingUnderscore: 'allow',
-  },
-  { selector: 'property', format: ['camelCase', 'snake_case', 'UPPER_CASE'] },
+  { selector: 'variable', format: ['camelCase', 'UPPER_CASE'] },
+  { selector: 'parameter', format: ['camelCase'], leadingUnderscore: 'allow' },
+  // UPPER_CASE: constants and environment variables.
+  { selector: 'property', format: ['camelCase', 'UPPER_CASE'] },
+  // Quoted names are external (HTTP and Kafka headers, SQL aliases).
   { selector: 'property', modifiers: ['requiresQuotes'], format: null },
-  { selector: 'parameterProperty', format: ['camelCase', 'snake_case'] },
   { selector: 'typeLike', format: ['PascalCase'] },
   { selector: 'enumMember', format: ['UPPER_CASE'] },
   // PascalCase is allowed for decorator factories (NestJS convention).

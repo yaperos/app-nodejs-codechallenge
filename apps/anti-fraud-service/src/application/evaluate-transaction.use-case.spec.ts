@@ -10,22 +10,22 @@ import type { TransactionToEvaluate } from '../domain/transaction-to-evaluate.js
 import { EvaluateTransactionUseCase } from './evaluate-transaction.use-case.js';
 
 const TRANSACTION: TransactionToEvaluate = {
-  transaction_external_id: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
-  account_external_id_debit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
-  account_external_id_credit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-  transaction_type_id: 1,
+  transactionExternalId: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
+  accountExternalIdDebit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
+  accountExternalIdCredit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  transactionTypeId: 1,
   value: new Decimal('120'),
-  created_at: '2026-12-06T12:00:00.000Z',
+  createdAt: '2026-12-06T12:00:00.000Z',
 };
 
-function decision(verdict: Decision, rules_version = '1.0.0'): FraudDecision {
+function decision(verdict: Decision, rulesVersion = '1.0.0'): FraudDecision {
   return new FraudDecision({
-    transaction_external_id: TRANSACTION.transaction_external_id,
+    transactionExternalId: TRANSACTION.transactionExternalId,
     decision: verdict,
     reasons: [],
-    rules_version,
-    evaluated_payload: {},
-    decided_at: new Date('2026-12-06T12:00:01.000Z'),
+    rulesVersion,
+    evaluatedPayload: {},
+    decidedAt: new Date('2026-12-06T12:00:01.000Z'),
   });
 }
 
@@ -63,7 +63,7 @@ describe('EvaluateTransactionUseCase', () => {
     expect(repository.saveIfAbsent).toHaveBeenCalledWith(evaluated);
     expect(publisher.publish).toHaveBeenCalledWith({
       topic: TOPICS.TRANSACTION_EVALUATED,
-      key: TRANSACTION.transaction_external_id,
+      key: TRANSACTION.transactionExternalId,
       payload: evaluated.toEvaluatedEvent(),
     });
   });

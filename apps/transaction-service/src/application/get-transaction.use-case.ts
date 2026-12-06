@@ -31,47 +31,47 @@ export class GetTransactionUseCase {
   ) {}
 
   /** Returns null when the transaction does not exist. */
-  async execute(transaction_external_id: string): Promise<TransactionView | null> {
-    const cached = await this.readCache(transaction_external_id);
+  async execute(transactionExternalId: string): Promise<TransactionView | null> {
+    const cached = await this.readCache(transactionExternalId);
     if (cached) {
       return cached;
     }
 
-    return this.loads.run(transaction_external_id, () =>
-      this.loadAndFillCache(transaction_external_id),
+    return this.loads.run(transactionExternalId, () =>
+      this.loadAndFillCache(transactionExternalId),
     );
   }
 
-  private async loadAndFillCache(transaction_external_id: string): Promise<TransactionView | null> {
-    const view = await this.transactions.findView(transaction_external_id);
+  private async loadAndFillCache(transactionExternalId: string): Promise<TransactionView | null> {
+    const view = await this.transactions.findView(transactionExternalId);
     if (view) {
       await this.fillCache(view);
     }
     return view;
   }
 
-  private async readCache(transaction_external_id: string): Promise<TransactionView | null> {
+  private async readCache(transactionExternalId: string): Promise<TransactionView | null> {
     try {
-      return await this.cache.get(transaction_external_id);
+      return await this.cache.get(transactionExternalId);
     } catch (error) {
-      this.warnCacheFailure('read', transaction_external_id, error);
+      this.warnCacheFailure('read', transactionExternalId, error);
       return null;
     }
   }
 
   private async fillCache(view: TransactionView): Promise<void> {
-    const pending_status_name = this.catalog.statusName(TRANSACTION_STATUS_ID.PENDING);
+    const pendingStatusName = this.catalog.statusName(TRANSACTION_STATUS_ID.PENDING);
     try {
-      await this.cache.setIfAbsent(view, ttlFor(view, pending_status_name));
+      await this.cache.setIfAbsent(view, ttlFor(view, pendingStatusName));
     } catch (error) {
-      this.warnCacheFailure('write', view.transaction_external_id, error);
+      this.warnCacheFailure('write', view.transactionExternalId, error);
     }
   }
 
-  private warnCacheFailure(operation: string, transaction_external_id: string, error: unknown) {
+  private warnCacheFailure(operation: string, transactionExternalId: string, error: unknown) {
     this.logger.warn({
       message: `Cache ${operation} failed; using the database`,
-      transaction_external_id,
+      transactionExternalId,
       error: errorMessage(error),
     });
   }

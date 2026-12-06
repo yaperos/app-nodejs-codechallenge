@@ -10,9 +10,9 @@ export type FraudDecision = 'approved' | 'rejected';
  */
 export interface TransactionEvaluatedEvent {
   /** UUIDv7 */
-  transaction_external_id: string;
+  transactionExternalId: string;
   decision: FraudDecision;
-  rules_version: string;
+  rulesVersion: string;
   /** ISO 8601 */
-  decided_at: string;
+  decidedAt: string;
 }

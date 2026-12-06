@@ -21,12 +21,12 @@ export class FraudEvaluator {
     }
 
     return new FraudDecision({
-      transaction_external_id: transaction.transaction_external_id,
+      transactionExternalId: transaction.transactionExternalId,
       decision: reasons.length > 0 ? DECISION.REJECTED : DECISION.APPROVED,
       reasons,
-      rules_version: this.rulesVersion,
-      evaluated_payload: toAuditRecord(transaction),
-      decided_at: new Date(),
+      rulesVersion: this.rulesVersion,
+      evaluatedPayload: toAuditRecord(transaction),
+      decidedAt: new Date(),
     });
   }
 }

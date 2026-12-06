@@ -70,9 +70,9 @@ export class MessageProcessor {
           topic: message.topic,
           partition: message.partition,
           offset: message.offset,
-          transaction_external_id: message.key,
+          transactionExternalId: message.key,
           attempt,
-          retry_in_ms: delayMs,
+          retryInMs: delayMs,
           error: errorMessage(error),
         });
 
@@ -99,7 +99,7 @@ export class MessageProcessor {
         topic: message.topic,
         partition: message.partition,
         offset: message.offset,
-        transaction_external_id: message.key,
+        transactionExternalId: message.key,
         error: error.message,
       });
     }

@@ -1,6 +1,6 @@
 export class TimeoutError extends Error {
-  constructor(timeout_ms: number) {
-    super(`Operation timed out after ${timeout_ms} ms`);
+  constructor(timeoutMs: number) {
+    super(`Operation timed out after ${timeoutMs} ms`);
     this.name = 'TimeoutError';
   }
 }
@@ -10,10 +10,10 @@ export class TimeoutError extends Error {
  * The original operation is not cancelled; if it rejects later, the rejection is
  * already handled by Promise.race, so it never becomes an unhandled rejection.
  */
-export async function withTimeout<T>(promise: Promise<T>, timeout_ms: number): Promise<T> {
+export async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new TimeoutError(timeout_ms)), timeout_ms);
+    timer = setTimeout(() => reject(new TimeoutError(timeoutMs)), timeoutMs);
   });
 
   try {

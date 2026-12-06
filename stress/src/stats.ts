@@ -1,10 +1,10 @@
 export interface LatencySummary {
   count: number;
-  mean_ms: number;
-  p50_ms: number;
-  p95_ms: number;
-  p99_ms: number;
-  max_ms: number;
+  meanMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
 }
 
 function percentile(sorted: readonly number[], fraction: number): number {
@@ -24,11 +24,11 @@ export function summarize(durationsMs: readonly number[]): LatencySummary {
   const total = sorted.reduce((sum, value) => sum + value, 0);
   return {
     count: sorted.length,
-    mean_ms: round(sorted.length === 0 ? 0 : total / sorted.length),
-    p50_ms: round(percentile(sorted, 0.5)),
-    p95_ms: round(percentile(sorted, 0.95)),
-    p99_ms: round(percentile(sorted, 0.99)),
-    max_ms: round(sorted.at(-1) ?? 0),
+    meanMs: round(sorted.length === 0 ? 0 : total / sorted.length),
+    p50Ms: round(percentile(sorted, 0.5)),
+    p95Ms: round(percentile(sorted, 0.95)),
+    p99Ms: round(percentile(sorted, 0.99)),
+    maxMs: round(sorted.at(-1) ?? 0),
   };
 }
 

@@ -20,14 +20,14 @@ export class PrismaTransactionCatalog implements TransactionCatalog, OnModuleIni
     this.statusNames = new Map(statuses.map((status) => [status.id, status.name]));
   }
 
-  findTypeName(transaction_type_id: number): string | undefined {
-    return this.typeNames.get(transaction_type_id);
+  findTypeName(transactionTypeId: number): string | undefined {
+    return this.typeNames.get(transactionTypeId);
   }
 
-  statusName(transaction_status_id: TransactionStatusId): string {
-    const name = this.statusNames.get(transaction_status_id);
+  statusName(transactionStatusId: TransactionStatusId): string {
+    const name = this.statusNames.get(transactionStatusId);
     if (name === undefined) {
-      throw new Error(`Transaction status ${transaction_status_id} is missing from the catalog`);
+      throw new Error(`Transaction status ${transactionStatusId} is missing from the catalog`);
     }
     return name;
   }

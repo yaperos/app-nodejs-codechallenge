@@ -9,8 +9,8 @@ import { PrismaService } from './prisma.service.js';
 export class PrismaFraudDecisionRepository implements FraudDecisionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByTransactionId(transaction_external_id: string): Promise<FraudDecision | null> {
-    const row = await this.prisma.fraudDecision.findUnique({ where: { transaction_external_id } });
+  async findByTransactionId(transactionExternalId: string): Promise<FraudDecision | null> {
+    const row = await this.prisma.fraudDecision.findUnique({ where: { transactionExternalId } });
     return row ? toDomain(row) : null;
   }
 
@@ -19,12 +19,12 @@ export class PrismaFraudDecisionRepository implements FraudDecisionRepository {
     await this.prisma.fraudDecision.createMany({
       data: [
         {
-          transaction_external_id: decision.transaction_external_id,
+          transactionExternalId: decision.transactionExternalId,
           decision: decision.decision,
           reasons: decision.reasons.map((reason) => ({ ...reason })),
-          rules_version: decision.rules_version,
-          evaluated_payload: decision.evaluated_payload,
-          decided_at: decision.decided_at,
+          rulesVersion: decision.rulesVersion,
+          evaluatedPayload: decision.evaluatedPayload,
+          decidedAt: decision.decidedAt,
         },
       ],
       skipDuplicates: true,
@@ -32,7 +32,7 @@ export class PrismaFraudDecisionRepository implements FraudDecisionRepository {
 
     // Re-read: if another instance won the race (e.g. during a rebalance), use its decision.
     const stored = await this.prisma.fraudDecision.findUniqueOrThrow({
-      where: { transaction_external_id: decision.transaction_external_id },
+      where: { transactionExternalId: decision.transactionExternalId },
     });
     return toDomain(stored);
   }
@@ -40,12 +40,12 @@ export class PrismaFraudDecisionRepository implements FraudDecisionRepository {
 
 function toDomain(row: FraudDecisionRow): FraudDecision {
   return new FraudDecision({
-    transaction_external_id: row.transaction_external_id,
+    transactionExternalId: row.transactionExternalId,
     // Values guaranteed by the CHECK constraint and by this repository being the only writer.
     decision: row.decision as Decision,
     reasons: row.reasons as unknown as FraudReason[],
-    rules_version: row.rules_version,
-    evaluated_payload: row.evaluated_payload as AuditRecord,
-    decided_at: row.decided_at,
+    rulesVersion: row.rulesVersion,
+    evaluatedPayload: row.evaluatedPayload as AuditRecord,
+    decidedAt: row.decidedAt,
   });
 }

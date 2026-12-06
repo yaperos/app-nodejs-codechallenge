@@ -18,7 +18,7 @@ const RELAY_TRANSACTION_TIMEOUT_MS = 30_000;
 interface OutboxRow {
   id: bigint;
   topic: string;
-  event_key: string;
+  eventKey: string;
   payload: object;
 }
 
@@ -40,9 +40,9 @@ export class PrismaOutboxRepository implements OutboxRepository {
         // SKIP LOCKED: concurrent relays (several instances) share the backlog without ever
         // publishing the same row twice.
         const rows = await tx.$queryRaw<OutboxRow[]>`
-          SELECT id, topic, event_key, payload
+          SELECT id, topic, event_key AS "eventKey", payload
           FROM outbox_events
-          WHERE created_at < now() - (${options.min_age_ms}::int * interval '1 millisecond')
+          WHERE created_at < now() - (${options.minAgeMs}::int * interval '1 millisecond')
           ORDER BY id
           LIMIT ${options.limit}::int
           FOR UPDATE SKIP LOCKED`;
@@ -55,7 +55,7 @@ export class PrismaOutboxRepository implements OutboxRepository {
           rows.map((row) => ({
             id: row.id,
             topic: row.topic as Topic,
-            key: row.event_key,
+            key: row.eventKey,
             payload: row.payload,
           })),
         );

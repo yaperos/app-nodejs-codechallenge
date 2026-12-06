@@ -19,38 +19,38 @@ export interface FraudReason {
 }
 
 export interface FraudDecisionProps {
-  transaction_external_id: string;
+  transactionExternalId: string;
   decision: Decision;
   reasons: FraudReason[];
-  rules_version: string;
-  evaluated_payload: AuditRecord;
-  decided_at: Date;
+  rulesVersion: string;
+  evaluatedPayload: AuditRecord;
+  decidedAt: Date;
 }
 
 /** Immutable: there is exactly one decision per transaction. */
 export class FraudDecision {
-  readonly transaction_external_id: string;
+  readonly transactionExternalId: string;
   readonly decision: Decision;
   readonly reasons: FraudReason[];
-  readonly rules_version: string;
-  readonly evaluated_payload: AuditRecord;
-  readonly decided_at: Date;
+  readonly rulesVersion: string;
+  readonly evaluatedPayload: AuditRecord;
+  readonly decidedAt: Date;
 
   constructor(props: FraudDecisionProps) {
-    this.transaction_external_id = props.transaction_external_id;
+    this.transactionExternalId = props.transactionExternalId;
     this.decision = props.decision;
     this.reasons = props.reasons;
-    this.rules_version = props.rules_version;
-    this.evaluated_payload = props.evaluated_payload;
-    this.decided_at = props.decided_at;
+    this.rulesVersion = props.rulesVersion;
+    this.evaluatedPayload = props.evaluatedPayload;
+    this.decidedAt = props.decidedAt;
   }
 
   toEvaluatedEvent(): TransactionEvaluatedEvent {
     return {
-      transaction_external_id: this.transaction_external_id,
+      transactionExternalId: this.transactionExternalId,
       decision: this.decision,
-      rules_version: this.rules_version,
-      decided_at: this.decided_at.toISOString(),
+      rulesVersion: this.rulesVersion,
+      decidedAt: this.decidedAt.toISOString(),
     };
   }
 }

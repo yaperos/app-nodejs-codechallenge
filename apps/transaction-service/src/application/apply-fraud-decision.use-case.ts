@@ -19,7 +19,7 @@ const STATUS_BY_DECISION: Record<FraudDecision, TransactionStatusId> = {
 };
 
 export interface ApplyFraudDecisionCommand {
-  transaction_external_id: string;
+  transactionExternalId: string;
   decision: FraudDecision;
 }
 
@@ -35,14 +35,14 @@ export class ApplyFraudDecisionUseCase {
   /** Idempotent: a duplicate decision, or one for a transaction already final, changes nothing. */
   async execute(command: ApplyFraudDecisionCommand): Promise<void> {
     const updated = await this.transactions.updateStatusIfPending(
-      command.transaction_external_id,
+      command.transactionExternalId,
       STATUS_BY_DECISION[command.decision],
     );
 
     if (!updated) {
       this.logger.log({
         message: 'Decision ignored: duplicate, or the transaction is not pending',
-        transaction_external_id: command.transaction_external_id,
+        transactionExternalId: command.transactionExternalId,
         decision: command.decision,
       });
       return;
@@ -50,10 +50,10 @@ export class ApplyFraudDecisionUseCase {
 
     this.logger.log({
       message: 'Transaction status updated',
-      transaction_external_id: command.transaction_external_id,
+      transactionExternalId: command.transactionExternalId,
       decision: command.decision,
     });
-    await this.refreshCache(command.transaction_external_id);
+    await this.refreshCache(command.transactionExternalId);
   }
 
   /**
@@ -61,16 +61,16 @@ export class ApplyFraudDecisionUseCase {
    * message (blocking its partition) for as long as Redis is down; a stale `pending` entry
    * expires on its own within its short TTL.
    */
-  private async refreshCache(transaction_external_id: string): Promise<void> {
+  private async refreshCache(transactionExternalId: string): Promise<void> {
     try {
-      const view = await this.transactions.findView(transaction_external_id);
+      const view = await this.transactions.findView(transactionExternalId);
       if (view) {
         await this.cache.refreshIfPresent(view, CACHE_TTL_SECONDS.final);
       }
     } catch (error) {
       this.logger.warn({
         message: 'Cache refresh failed; the cached entry expires on its own',
-        transaction_external_id,
+        transactionExternalId,
         error: errorMessage(error),
       });
     }

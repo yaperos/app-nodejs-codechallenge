@@ -22,9 +22,9 @@ export function parseTransactionEvaluatedEvent(raw: string | null): TransactionE
   }
 
   return {
-    transaction_external_id: readUuid(fields, 'transaction_external_id'),
+    transactionExternalId: readUuid(fields, 'transactionExternalId'),
     decision,
-    rules_version: readString(fields, 'rules_version'),
-    decided_at: readIsoDate(fields, 'decided_at'),
+    rulesVersion: readString(fields, 'rulesVersion'),
+    decidedAt: readIsoDate(fields, 'decidedAt'),
   };
 }

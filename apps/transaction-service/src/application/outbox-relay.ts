@@ -49,7 +49,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
     let published = 0;
     for (;;) {
       const count = await this.outbox.processPendingBatch(
-        { min_age_ms: RELAY_MIN_AGE_MS, limit: RELAY_BATCH_SIZE },
+        { minAgeMs: RELAY_MIN_AGE_MS, limit: RELAY_BATCH_SIZE },
         (events) => this.publisher.publishBatch(events),
       );
       published += count;
@@ -82,7 +82,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
       this.logger.warn({
         message: 'Outbox relay cycle failed; the events stay in the outbox',
         error: errorMessage(error),
-        next_attempt_in_ms: this.intervalMs,
+        nextAttemptInMs: this.intervalMs,
       });
     } finally {
       this.scheduleNextCycle();

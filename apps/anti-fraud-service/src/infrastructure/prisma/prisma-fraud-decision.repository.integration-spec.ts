@@ -5,14 +5,14 @@ import { PrismaService } from './prisma.service.js';
 
 const CONCURRENT_EVALUATIONS = 5;
 
-function decisionFor(transaction_external_id: string, decision: Decision): FraudDecision {
+function decisionFor(transactionExternalId: string, decision: Decision): FraudDecision {
   return new FraudDecision({
-    transaction_external_id,
+    transactionExternalId,
     decision,
     reasons: decision === DECISION.REJECTED ? [{ rule: 'max_amount', message: 'too high' }] : [],
-    rules_version: '1.0.0',
-    evaluated_payload: { transaction_external_id, value: '1500.00' },
-    decided_at: new Date(),
+    rulesVersion: '1.0.0',
+    evaluatedPayload: { transactionExternalId, value: '1500.00' },
+    decidedAt: new Date(),
   });
 }
 
@@ -34,18 +34,18 @@ describe('PrismaFraudDecisionRepository (Postgres)', () => {
   });
 
   it('stores a decision and finds it by transaction id', async () => {
-    const transaction_external_id = crypto.randomUUID();
-    const decision = decisionFor(transaction_external_id, DECISION.REJECTED);
+    const transactionExternalId = crypto.randomUUID();
+    const decision = decisionFor(transactionExternalId, DECISION.REJECTED);
 
     await repository.saveIfAbsent(decision);
 
-    const found = await repository.findByTransactionId(transaction_external_id);
+    const found = await repository.findByTransactionId(transactionExternalId);
     expect(found).toMatchObject({
-      transaction_external_id,
+      transactionExternalId,
       decision: 'rejected',
       reasons: [{ rule: 'max_amount', message: 'too high' }],
-      rules_version: '1.0.0',
-      evaluated_payload: { transaction_external_id, value: '1500.00' },
+      rulesVersion: '1.0.0',
+      evaluatedPayload: { transactionExternalId, value: '1500.00' },
     });
   });
 
@@ -54,7 +54,7 @@ describe('PrismaFraudDecisionRepository (Postgres)', () => {
   });
 
   it('keeps a single decision when several instances evaluate the same transaction at once', async () => {
-    const transaction_external_id = crypto.randomUUID();
+    const transactionExternalId = crypto.randomUUID();
     const verdicts: Decision[] = [
       DECISION.APPROVED,
       DECISION.REJECTED,
@@ -66,17 +66,15 @@ describe('PrismaFraudDecisionRepository (Postgres)', () => {
     const results = await Promise.all(
       verdicts
         .slice(0, CONCURRENT_EVALUATIONS)
-        .map((verdict) => repository.saveIfAbsent(decisionFor(transaction_external_id, verdict))),
+        .map((verdict) => repository.saveIfAbsent(decisionFor(transactionExternalId, verdict))),
     );
 
     // Exactly one row, and every caller gets that same stored decision.
-    await expect(prisma.fraudDecision.count({ where: { transaction_external_id } })).resolves.toBe(
-      1,
-    );
-    const stored = await repository.findByTransactionId(transaction_external_id);
+    await expect(prisma.fraudDecision.count({ where: { transactionExternalId } })).resolves.toBe(1);
+    const stored = await repository.findByTransactionId(transactionExternalId);
     for (const result of results) {
       expect(result.decision).toBe(stored?.decision);
-      expect(result.decided_at).toEqual(stored?.decided_at);
+      expect(result.decidedAt).toEqual(stored?.decidedAt);
     }
   });
 

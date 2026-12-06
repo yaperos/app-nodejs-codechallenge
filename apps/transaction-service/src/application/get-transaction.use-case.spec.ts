@@ -8,14 +8,14 @@ import { GetTransactionUseCase } from './get-transaction.use-case.js';
 import { CACHE_TTL_SECONDS } from './transaction-cache.policy.js';
 
 const PENDING_VIEW: TransactionView = {
-  transaction_external_id: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
-  transaction_type_name: 'Transferencia',
-  transaction_status_name: 'pending',
+  transactionExternalId: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
+  transactionTypeName: 'Transferencia',
+  transactionStatusName: 'pending',
   value: '120.00',
-  created_at: '2026-12-06T12:00:00.000Z',
+  createdAt: '2026-12-06T12:00:00.000Z',
 };
-const APPROVED_VIEW: TransactionView = { ...PENDING_VIEW, transaction_status_name: 'approved' };
-const ID = PENDING_VIEW.transaction_external_id;
+const APPROVED_VIEW: TransactionView = { ...PENDING_VIEW, transactionStatusName: 'approved' };
+const ID = PENDING_VIEW.transactionExternalId;
 
 function setup(options: { stored?: TransactionView | null; cached?: TransactionView | null }) {
   const repository = {

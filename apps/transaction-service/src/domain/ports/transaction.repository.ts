@@ -10,12 +10,12 @@ export const TRANSACTION_REPOSITORY = Symbol('TRANSACTION_REPOSITORY');
 export interface IdempotencyRecord {
   key: string;
   /** SHA-256 of the canonical request, to detect a key reused with a different request. */
-  request_hash: string;
+  requestHash: string;
 }
 
 export interface IdempotentTransactionRef {
-  transaction_external_id: string;
-  request_hash: string;
+  transactionExternalId: string;
+  requestHash: string;
 }
 
 /** Another request stored the same Idempotency-Key first (concurrent requests). */
@@ -38,7 +38,7 @@ export interface TransactionRepository {
     idempotency?: IdempotencyRecord,
   ): Promise<OutboxEventId>;
 
-  findView(transaction_external_id: string): Promise<TransactionView | null>;
+  findView(transactionExternalId: string): Promise<TransactionView | null>;
 
   findByIdempotencyKey(key: string): Promise<IdempotentTransactionRef | null>;
 
@@ -48,7 +48,7 @@ export interface TransactionRepository {
    * changes again).
    */
   updateStatusIfPending(
-    transaction_external_id: string,
-    transaction_status_id: TransactionStatusId,
+    transactionExternalId: string,
+    transactionStatusId: TransactionStatusId,
   ): Promise<boolean>;
 }

@@ -1,5 +1,6 @@
-// Tables and columns use snake_case. Models are PascalCase and mapped with @@map;
-// fields are declared directly in snake_case.
+// Tables and columns use snake_case; the code uses camelCase. Models are PascalCase and
+// mapped to their table with @@map, and every field is camelCase and mapped to its column
+// with @map, so Prisma translates the names and the code never sees snake_case.
 //
 // Not expressible here, added by hand to the migration SQL:
 // - CHECK (decision IN ('approved', 'rejected')) on fraud_decisions
@@ -16,14 +17,14 @@ datasource db {
 
 // One decision per transaction: the primary key is what makes evaluation idempotent.
 model FraudDecision {
-  transaction_external_id String   @id @db.Uuid
-  decision                String   @db.VarChar(10)
+  transactionExternalId String   @id @map("transaction_external_id") @db.Uuid
+  decision              String   @db.VarChar(10)
   // Only the rules that rejected the transaction: [{ "rule": "...", "message": "..." }]
-  reasons                 Json     @default("[]")
-  rules_version           String   @db.VarChar(20)
+  reasons               Json     @default("[]")
+  rulesVersion          String   @map("rules_version") @db.VarChar(20)
   // Copy of the evaluated input, so every decision can be audited.
-  evaluated_payload       Json
-  decided_at              DateTime @default(now()) @db.Timestamptz(6)
+  evaluatedPayload      Json     @map("evaluated_payload")
+  decidedAt             DateTime @default(now()) @map("decided_at") @db.Timestamptz(6)
 
   @@map("fraud_decisions")
 }

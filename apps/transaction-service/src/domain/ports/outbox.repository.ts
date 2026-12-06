@@ -11,7 +11,7 @@ export interface OutboxEvent extends EventMessage {
 
 export interface PendingBatchOptions {
   /** Only events older than this are taken, so the relay does not race the immediate publish. */
-  min_age_ms: number;
+  minAgeMs: number;
   limit: number;
 }
 

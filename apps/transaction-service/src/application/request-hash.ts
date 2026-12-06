@@ -9,9 +9,9 @@ import { TRANSACTION_VALUE_DECIMALS, type NewTransaction } from '../domain/trans
  */
 export function requestHash(command: NewTransaction): string {
   const canonical = {
-    account_external_id_credit: command.account_external_id_credit.toLowerCase(),
-    account_external_id_debit: command.account_external_id_debit.toLowerCase(),
-    transaction_type_id: command.transaction_type_id,
+    accountExternalIdCredit: command.accountExternalIdCredit.toLowerCase(),
+    accountExternalIdDebit: command.accountExternalIdDebit.toLowerCase(),
+    transactionTypeId: command.transactionTypeId,
     value: command.value.toFixed(TRANSACTION_VALUE_DECIMALS),
   };
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');

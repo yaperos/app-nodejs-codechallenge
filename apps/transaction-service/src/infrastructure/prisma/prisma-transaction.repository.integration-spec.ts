@@ -10,9 +10,9 @@ import { PrismaService } from './prisma.service.js';
 
 function newTransaction(value = '120'): Transaction {
   return Transaction.create({
-    account_external_id_debit: crypto.randomUUID(),
-    account_external_id_credit: crypto.randomUUID(),
-    transaction_type_id: 1,
+    accountExternalIdDebit: crypto.randomUUID(),
+    accountExternalIdCredit: crypto.randomUUID(),
+    transactionTypeId: 1,
     value: new Decimal(value),
   });
 }
@@ -20,7 +20,7 @@ function newTransaction(value = '120'): Transaction {
 function createdEvent(transaction: Transaction, topic: Topic = TOPICS.TRANSACTION_CREATED) {
   return {
     topic,
-    key: transaction.transaction_external_id,
+    key: transaction.transactionExternalId,
     payload: transaction.toCreatedEvent(),
   } satisfies EventMessage;
 }
@@ -56,20 +56,20 @@ describe('PrismaTransactionRepository (Postgres)', () => {
   it('stores the transaction and its outbox event together', async () => {
     const transaction = newTransaction('1000.01');
 
-    const outbox_event_id = await repository.saveWithOutboxEvent(
+    const outboxEventId = await repository.saveWithOutboxEvent(
       transaction,
       createdEvent(transaction),
     );
 
-    await expect(repository.findView(transaction.transaction_external_id)).resolves.toEqual({
-      transaction_external_id: transaction.transaction_external_id,
-      transaction_type_name: 'Transferencia',
-      transaction_status_name: 'pending',
+    await expect(repository.findView(transaction.transactionExternalId)).resolves.toEqual({
+      transactionExternalId: transaction.transactionExternalId,
+      transactionTypeName: 'Transferencia',
+      transactionStatusName: 'pending',
       value: '1000.01',
-      created_at: transaction.created_at.toISOString(),
+      createdAt: transaction.createdAt.toISOString(),
     });
-    const outbox = await prisma.outboxEvent.findUniqueOrThrow({ where: { id: outbox_event_id } });
-    expect(outbox.event_key).toBe(transaction.transaction_external_id);
+    const outbox = await prisma.outboxEvent.findUniqueOrThrow({ where: { id: outboxEventId } });
+    expect(outbox.eventKey).toBe(transaction.transactionExternalId);
   });
 
   it('stores neither row when the outbox insert fails (single database transaction)', async () => {
@@ -81,13 +81,13 @@ describe('PrismaTransactionRepository (Postgres)', () => {
       repository.saveWithOutboxEvent(transaction, createdEvent(transaction, invalidTopic)),
     ).rejects.toThrow();
 
-    await expect(repository.findView(transaction.transaction_external_id)).resolves.toBeNull();
+    await expect(repository.findView(transaction.transactionExternalId)).resolves.toBeNull();
   });
 
   it('changes the status only while the transaction is pending', async () => {
     const transaction = newTransaction();
     await repository.saveWithOutboxEvent(transaction, createdEvent(transaction));
-    const id = transaction.transaction_external_id;
+    const id = transaction.transactionExternalId;
 
     await expect(
       repository.updateStatusIfPending(id, TRANSACTION_STATUS_ID.APPROVED),
@@ -97,12 +97,12 @@ describe('PrismaTransactionRepository (Postgres)', () => {
       repository.updateStatusIfPending(id, TRANSACTION_STATUS_ID.REJECTED),
     ).resolves.toBe(false);
     await expect(repository.findView(id)).resolves.toMatchObject({
-      transaction_status_name: 'approved',
+      transactionStatusName: 'approved',
     });
   });
 
   it('maps a duplicated Idempotency-Key (unique violation) to IdempotencyKeyTakenError', async () => {
-    const idempotency = { key: `key-${crypto.randomUUID()}`, request_hash: 'a'.repeat(64) };
+    const idempotency = { key: `key-${crypto.randomUUID()}`, requestHash: 'a'.repeat(64) };
     const first = newTransaction();
     const second = newTransaction();
     await repository.saveWithOutboxEvent(first, createdEvent(first), idempotency);
@@ -111,8 +111,8 @@ describe('PrismaTransactionRepository (Postgres)', () => {
       repository.saveWithOutboxEvent(second, createdEvent(second), idempotency),
     ).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
     await expect(repository.findByIdempotencyKey(idempotency.key)).resolves.toEqual({
-      transaction_external_id: first.transaction_external_id,
-      request_hash: idempotency.request_hash,
+      transactionExternalId: first.transactionExternalId,
+      requestHash: idempotency.requestHash,
     });
   });
 

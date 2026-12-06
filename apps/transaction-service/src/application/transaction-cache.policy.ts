@@ -12,7 +12,7 @@ export const CACHE_TTL_SECONDS = {
 } as const;
 
 export function ttlFor(view: TransactionView, pendingStatusName: string): number {
-  return view.transaction_status_name === pendingStatusName
+  return view.transactionStatusName === pendingStatusName
     ? CACHE_TTL_SECONDS.pending
     : CACHE_TTL_SECONDS.final;
 }

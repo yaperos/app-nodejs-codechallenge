@@ -21,7 +21,7 @@ export class TransactionEvaluatedHandler implements OnApplicationBootstrap {
   async handle(raw: string | null): Promise<void> {
     const event = parseTransactionEvaluatedEvent(raw);
     await this.applyFraudDecision.execute({
-      transaction_external_id: event.transaction_external_id,
+      transactionExternalId: event.transactionExternalId,
       decision: event.decision,
     });
   }

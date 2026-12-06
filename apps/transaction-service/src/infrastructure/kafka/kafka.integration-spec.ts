@@ -51,14 +51,14 @@ describe('Kafka adapters (Kafka)', () => {
     await publisher.publish({
       topic: TOPICS.TRANSACTION_CREATED,
       key,
-      payload: { transaction_external_id: key, value: '120.00' },
+      payload: { transactionExternalId: key, value: '120.00' },
     });
 
     const messages = await consumeMessages(kafka.kafka, TOPICS.TRANSACTION_CREATED, 1);
     expect(messages).toContainEqual(
       expect.objectContaining({
         key,
-        value: JSON.stringify({ transaction_external_id: key, value: '120.00' }),
+        value: JSON.stringify({ transactionExternalId: key, value: '120.00' }),
       }),
     );
   });

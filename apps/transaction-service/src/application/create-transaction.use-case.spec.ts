@@ -24,22 +24,22 @@ const STATUS_NAMES: Record<number, string> = { 1: 'pending', 2: 'approved', 3: '
 const IDEMPOTENCY_KEY = 'client-retry-123';
 
 const COMMAND: CreateTransactionCommand = {
-  account_external_id_debit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
-  account_external_id_credit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-  transaction_type_id: 1,
+  accountExternalIdDebit: '0b5f4a1e-5d0c-4c7a-9d3e-1f2a3b4c5d6e',
+  accountExternalIdCredit: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  transactionTypeId: 1,
   value: new Decimal('120'),
 };
 
 const EXISTING_VIEW: TransactionView = {
-  transaction_external_id: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
-  transaction_type_name: 'Transferencia',
-  transaction_status_name: 'approved',
+  transactionExternalId: '01938f7e-8f2a-7c3b-9d4e-5f6a7b8c9d0e',
+  transactionTypeName: 'Transferencia',
+  transactionStatusName: 'approved',
   value: '120.00',
-  created_at: '2026-12-06T12:00:00.000Z',
+  createdAt: '2026-12-06T12:00:00.000Z',
 };
 
-function existingRef(request_hash = requestHash(COMMAND)): IdempotentTransactionRef {
-  return { transaction_external_id: EXISTING_VIEW.transaction_external_id, request_hash };
+function existingRef(hash = requestHash(COMMAND)): IdempotentTransactionRef {
+  return { transactionExternalId: EXISTING_VIEW.transactionExternalId, requestHash: hash };
 }
 
 function setup() {
@@ -75,11 +75,11 @@ describe('CreateTransactionUseCase', () => {
     const view = await useCase.execute(COMMAND);
 
     expect(view).toEqual({
-      transaction_external_id: expect.any(String) as string,
-      transaction_type_name: 'Transferencia',
-      transaction_status_name: 'pending',
+      transactionExternalId: expect.any(String) as string,
+      transactionTypeName: 'Transferencia',
+      transactionStatusName: 'pending',
       value: '120.00',
-      created_at: expect.any(String) as string,
+      createdAt: expect.any(String) as string,
     });
   });
 
@@ -89,16 +89,16 @@ describe('CreateTransactionUseCase', () => {
     const view = await useCase.execute(COMMAND);
 
     const [transaction, event, idempotency] = repository.saveWithOutboxEvent.mock.calls[0];
-    expect(transaction.transaction_external_id).toBe(view.transaction_external_id);
+    expect(transaction.transactionExternalId).toBe(view.transactionExternalId);
     expect(event.topic).toBe(TOPICS.TRANSACTION_CREATED);
-    expect(event.key).toBe(view.transaction_external_id);
+    expect(event.key).toBe(view.transactionExternalId);
     expect(event.payload).toEqual<TransactionCreatedEvent>({
-      transaction_external_id: view.transaction_external_id,
-      account_external_id_debit: COMMAND.account_external_id_debit,
-      account_external_id_credit: COMMAND.account_external_id_credit,
-      transaction_type_id: 1,
+      transactionExternalId: view.transactionExternalId,
+      accountExternalIdDebit: COMMAND.accountExternalIdDebit,
+      accountExternalIdCredit: COMMAND.accountExternalIdCredit,
+      transactionTypeId: 1,
       value: '120.00',
-      created_at: view.created_at,
+      createdAt: view.createdAt,
     });
     expect(idempotency).toBeUndefined();
   });
@@ -109,14 +109,14 @@ describe('CreateTransactionUseCase', () => {
     const view = await useCase.execute(COMMAND);
 
     expect(outboxPublisher.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ id: OUTBOX_EVENT_ID, key: view.transaction_external_id }),
+      expect.objectContaining({ id: OUTBOX_EVENT_ID, key: view.transactionExternalId }),
     );
   });
 
   it('rejects an unknown transaction type without storing anything', async () => {
     const { repository, outboxPublisher, useCase } = setup();
 
-    await expect(useCase.execute({ ...COMMAND, transaction_type_id: 99 })).rejects.toThrow(
+    await expect(useCase.execute({ ...COMMAND, transactionTypeId: 99 })).rejects.toThrow(
       TransactionTypeNotFoundError,
     );
     expect(repository.saveWithOutboxEvent).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe('CreateTransactionUseCase', () => {
       expect(repository.saveWithOutboxEvent).toHaveBeenCalledWith(
         expect.anything(),
         expect.anything(),
-        { key: IDEMPOTENCY_KEY, request_hash: requestHash(COMMAND) },
+        { key: IDEMPOTENCY_KEY, requestHash: requestHash(COMMAND) },
       );
     });
 
@@ -142,7 +142,7 @@ describe('CreateTransactionUseCase', () => {
 
       await expect(useCase.execute(COMMAND, IDEMPOTENCY_KEY)).resolves.toEqual(EXISTING_VIEW);
 
-      expect(repository.findView).toHaveBeenCalledWith(EXISTING_VIEW.transaction_external_id);
+      expect(repository.findView).toHaveBeenCalledWith(EXISTING_VIEW.transactionExternalId);
       expect(repository.saveWithOutboxEvent).not.toHaveBeenCalled();
       expect(outboxPublisher.enqueue).not.toHaveBeenCalled();
     });

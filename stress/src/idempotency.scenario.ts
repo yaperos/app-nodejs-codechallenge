@@ -7,8 +7,8 @@ import { perSecond } from './stats.js';
 
 export interface IdempotencyReport {
   requests: number;
-  elapsed_ms: number;
-  per_second: number;
+  elapsedMs: number;
+  perSecond: number;
   checks: Check[];
 }
 
@@ -17,7 +17,7 @@ export interface IdempotencyReport {
  * of a key are adjacent, so they run concurrently). Exactly one transaction per key must exist.
  */
 export async function runIdempotencyScenario(
-  run_id: string,
+  runId: string,
   probes: Probes,
 ): Promise<IdempotencyReport> {
   const requests = Array.from(
@@ -38,7 +38,7 @@ export async function runIdempotencyScenario(
     const result = await graphql<CreatedTransaction>(
       CREATE_TRANSACTION,
       { input: inputByKey[keyIndex] },
-      { 'Idempotency-Key': `${run_id}-${keyIndex}` },
+      { 'Idempotency-Key': `${runId}-${keyIndex}` },
     );
     return {
       keyIndex,
@@ -58,14 +58,14 @@ export async function runIdempotencyScenario(
   const errors = results.filter((result) => result.failed).length;
   const stored = await probes.transactionsDb.query<{ total: string }>(
     `SELECT count(*) AS total FROM transactions WHERE idempotency_key LIKE $1`,
-    [`${run_id}-%`],
+    [`${runId}-%`],
   );
   const storedCount = Number(stored.rows[0]?.total ?? 0);
 
   return {
     requests: requests.length,
-    elapsed_ms: Math.round(elapsedMs),
-    per_second: perSecond(requests.length, elapsedMs),
+    elapsedMs: Math.round(elapsedMs),
+    perSecond: perSecond(requests.length, elapsedMs),
     checks: [
       check('No errors', errors === 0, `${errors} failed requests`),
       check(

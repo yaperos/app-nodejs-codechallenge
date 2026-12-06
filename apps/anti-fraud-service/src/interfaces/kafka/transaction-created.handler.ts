@@ -27,11 +27,11 @@ export class TransactionCreatedHandler implements OnApplicationBootstrap {
 /** Event contract → domain: the value becomes an exact decimal. */
 export function toTransactionToEvaluate(event: TransactionCreatedEvent): TransactionToEvaluate {
   return {
-    transaction_external_id: event.transaction_external_id,
-    account_external_id_debit: event.account_external_id_debit,
-    account_external_id_credit: event.account_external_id_credit,
-    transaction_type_id: event.transaction_type_id,
+    transactionExternalId: event.transactionExternalId,
+    accountExternalIdDebit: event.accountExternalIdDebit,
+    accountExternalIdCredit: event.accountExternalIdCredit,
+    transactionTypeId: event.transactionTypeId,
     value: new Decimal(event.value),
-    created_at: event.created_at,
+    createdAt: event.createdAt,
   };
 }

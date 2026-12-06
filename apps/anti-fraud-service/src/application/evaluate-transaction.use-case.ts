@@ -30,7 +30,7 @@ export class EvaluateTransactionUseCase {
 
     await this.publisher.publish({
       topic: TOPICS.TRANSACTION_EVALUATED,
-      key: decision.transaction_external_id,
+      key: decision.transactionExternalId,
       payload: decision.toEvaluatedEvent(),
     });
 
@@ -39,11 +39,11 @@ export class EvaluateTransactionUseCase {
 
   private async resolveDecision(transaction: TransactionToEvaluate): Promise<FraudDecision> {
     // An optimization: the guarantee of a single decision is the primary key (saveIfAbsent).
-    const existing = await this.decisions.findByTransactionId(transaction.transaction_external_id);
+    const existing = await this.decisions.findByTransactionId(transaction.transactionExternalId);
     if (existing) {
       this.logger.log({
         message: 'Transaction already evaluated; re-emitting its decision',
-        transaction_external_id: existing.transaction_external_id,
+        transactionExternalId: existing.transactionExternalId,
         decision: existing.decision,
       });
       return existing;
@@ -52,10 +52,10 @@ export class EvaluateTransactionUseCase {
     const decision = await this.decisions.saveIfAbsent(this.evaluator.evaluate(transaction));
     this.logger.log({
       message: 'Transaction evaluated',
-      transaction_external_id: decision.transaction_external_id,
+      transactionExternalId: decision.transactionExternalId,
       decision: decision.decision,
       reasons: decision.reasons,
-      rules_version: decision.rules_version,
+      rulesVersion: decision.rulesVersion,
     });
     return decision;
   }

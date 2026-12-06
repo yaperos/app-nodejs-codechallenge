@@ -24,14 +24,14 @@ interface PlannedTransaction {
 }
 
 export interface LoadReport {
-  creation: { elapsed_ms: number; per_second: number; errors: number; latency: LatencySummary };
+  creation: { elapsedMs: number; perSecond: number; errors: number; latency: LatencySummary };
   processing: {
     /** From the first creation request until the last transaction has a final status. */
-    until_all_final_ms: number;
+    untilAllFinalMs: number;
     /** Per transaction, from its creation until its final status (database timestamps). */
-    per_transaction: LatencySummary;
+    perTransaction: LatencySummary;
   };
-  reads: { requests: number; latency: LatencySummary; cache_hits: number; cache_misses: number };
+  reads: { requests: number; latency: LatencySummary; cacheHits: number; cacheMisses: number };
   checks: Check[];
 }
 
@@ -39,7 +39,7 @@ function randomCents(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-function plan(run_id: string): PlannedTransaction[] {
+function plan(runId: string): PlannedTransaction[] {
   return Array.from({ length: config.transactions }, () => {
     const rejected = Math.random() < config.rejectedRatio;
     const cents = rejected
@@ -49,7 +49,7 @@ function plan(run_id: string): PlannedTransaction[] {
       input: {
         accountExternalIdDebit: crypto.randomUUID(),
         // Every transaction of the run shares this account, so SQL can select exactly the run.
-        accountExternalIdCredit: run_id,
+        accountExternalIdCredit: runId,
         tranferTypeId: 1,
         value: cents / CENTS_PER_UNIT,
       },
@@ -59,10 +59,10 @@ function plan(run_id: string): PlannedTransaction[] {
 }
 
 /** Scenario A: create many transactions at once and wait until all of them are decided. */
-export async function runLoadScenario(run_id: string, probes: Probes): Promise<LoadReport> {
+export async function runLoadScenario(runId: string, probes: Probes): Promise<LoadReport> {
   const deadLettersBefore = await deadLetterCount(probes.kafkaAdmin);
   const cacheBefore = await cacheCounters(probes.redis);
-  const planned = plan(run_id);
+  const planned = plan(runId);
 
   // 1. Creation.
   const startedAt = performance.now();
@@ -110,7 +110,7 @@ export async function runLoadScenario(run_id: string, probes: Probes): Promise<L
   const transactionsRow = await probes.transactionsDb.query<{
     total: string;
     pending: string;
-    wrong_status: string;
+    wrongStatus: string;
     p50: number;
     p95: number;
     p99: number;
@@ -120,7 +120,7 @@ export async function runLoadScenario(run_id: string, probes: Probes): Promise<L
     `SELECT count(*) AS total,
             count(*) FILTER (WHERE transaction_status_id = 1) AS pending,
             count(*) FILTER (WHERE transaction_status_id <> CASE WHEN value > 1000 THEN 3 ELSE 2 END)
-              AS wrong_status,
+              AS "wrongStatus",
             percentile_cont(0.50) WITHIN GROUP (ORDER BY latency_ms) AS p50,
             percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95,
             percentile_cont(0.99) WITHIN GROUP (ORDER BY latency_ms) AS p99,
@@ -128,16 +128,16 @@ export async function runLoadScenario(run_id: string, probes: Probes): Promise<L
             avg(latency_ms) AS mean
      FROM (SELECT *, extract(epoch FROM updated_at - created_at) * 1000 AS latency_ms
            FROM transactions WHERE account_external_id_credit = $1) AS run`,
-    [run_id],
+    [runId],
   );
   const outboxRow = await probes.transactionsDb.query<{ total: string }>(
-    `SELECT count(*) AS total FROM outbox_events WHERE payload->>'account_external_id_credit' = $1`,
-    [run_id],
+    `SELECT count(*) AS total FROM outbox_events WHERE payload->>'accountExternalIdCredit' = $1`,
+    [runId],
   );
-  const decisionsRow = await probes.antiFraudDb.query<{ total: string; distinct_ids: string }>(
-    `SELECT count(*) AS total, count(DISTINCT transaction_external_id) AS distinct_ids
-     FROM fraud_decisions WHERE evaluated_payload->>'account_external_id_credit' = $1`,
-    [run_id],
+  const decisionsRow = await probes.antiFraudDb.query<{ total: string; distinctIds: string }>(
+    `SELECT count(*) AS total, count(DISTINCT transaction_external_id) AS "distinctIds"
+     FROM fraud_decisions WHERE evaluated_payload->>'accountExternalIdCredit' = $1`,
+    [runId],
   );
   const deadLettersAfter = await deadLetterCount(probes.kafkaAdmin);
   const cacheAfter = await cacheCounters(probes.redis);
@@ -164,14 +164,14 @@ export async function runLoadScenario(run_id: string, probes: Probes): Promise<L
     ),
     check(
       'Every status is the expected one (value > 1000 → rejected)',
-      Number(stats?.wrong_status ?? 1) === 0 && apiMismatches === 0,
-      `${Number(stats?.wrong_status ?? 0)} wrong in the database, ${apiMismatches} wrong in the API`,
+      Number(stats?.wrongStatus ?? 1) === 0 && apiMismatches === 0,
+      `${Number(stats?.wrongStatus ?? 0)} wrong in the database, ${apiMismatches} wrong in the API`,
     ),
     check(
       'Exactly one anti-fraud decision per transaction',
       Number(decisions?.total ?? 0) === config.transactions &&
-        Number(decisions?.distinct_ids ?? 0) === config.transactions,
-      `${Number(decisions?.total ?? 0)} decisions, ${Number(decisions?.distinct_ids ?? 0)} distinct`,
+        Number(decisions?.distinctIds ?? 0) === config.transactions,
+      `${Number(decisions?.total ?? 0)} decisions, ${Number(decisions?.distinctIds ?? 0)} distinct`,
     ),
     check(
       'Outbox fully published',
@@ -187,27 +187,27 @@ export async function runLoadScenario(run_id: string, probes: Probes): Promise<L
 
   return {
     creation: {
-      elapsed_ms: Math.round(creationMs),
-      per_second: perSecond(config.transactions, creationMs),
+      elapsedMs: Math.round(creationMs),
+      perSecond: perSecond(config.transactions, creationMs),
       errors: creationErrors,
       latency: summarize(created.map((result) => result.elapsedMs)),
     },
     processing: {
-      until_all_final_ms: Math.round(untilAllFinalMs),
-      per_transaction: {
+      untilAllFinalMs: Math.round(untilAllFinalMs),
+      perTransaction: {
         count: total,
-        mean_ms: Math.round(Number(stats?.mean ?? 0)),
-        p50_ms: Math.round(Number(stats?.p50 ?? 0)),
-        p95_ms: Math.round(Number(stats?.p95 ?? 0)),
-        p99_ms: Math.round(Number(stats?.p99 ?? 0)),
-        max_ms: Math.round(Number(stats?.max ?? 0)),
+        meanMs: Math.round(Number(stats?.mean ?? 0)),
+        p50Ms: Math.round(Number(stats?.p50 ?? 0)),
+        p95Ms: Math.round(Number(stats?.p95 ?? 0)),
+        p99Ms: Math.round(Number(stats?.p99 ?? 0)),
+        maxMs: Math.round(Number(stats?.max ?? 0)),
       },
     },
     reads: {
       requests: readLatencies.length,
       latency: summarize(readLatencies),
-      cache_hits: cacheAfter.hits - cacheBefore.hits,
-      cache_misses: cacheAfter.misses - cacheBefore.misses,
+      cacheHits: cacheAfter.hits - cacheBefore.hits,
+      cacheMisses: cacheAfter.misses - cacheBefore.misses,
     },
     checks,
   };

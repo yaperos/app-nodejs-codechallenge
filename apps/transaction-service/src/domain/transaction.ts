@@ -9,35 +9,35 @@ export const TRANSACTION_VALUE_DECIMALS = 2;
 export const MAX_TRANSACTION_VALUE = new Decimal('999999999999.99');
 
 export interface NewTransaction {
-  account_external_id_debit: string;
-  account_external_id_credit: string;
-  transaction_type_id: number;
+  accountExternalIdDebit: string;
+  accountExternalIdCredit: string;
+  transactionTypeId: number;
   value: Decimal;
 }
 
 interface TransactionProps extends NewTransaction {
-  transaction_external_id: string;
-  transaction_status_id: TransactionStatusId;
-  created_at: Date;
+  transactionExternalId: string;
+  transactionStatusId: TransactionStatusId;
+  createdAt: Date;
 }
 
 export class Transaction {
-  readonly transaction_external_id: string;
-  readonly account_external_id_debit: string;
-  readonly account_external_id_credit: string;
-  readonly transaction_type_id: number;
-  readonly transaction_status_id: TransactionStatusId;
+  readonly transactionExternalId: string;
+  readonly accountExternalIdDebit: string;
+  readonly accountExternalIdCredit: string;
+  readonly transactionTypeId: number;
+  readonly transactionStatusId: TransactionStatusId;
   readonly value: Decimal;
-  readonly created_at: Date;
+  readonly createdAt: Date;
 
   private constructor(props: TransactionProps) {
-    this.transaction_external_id = props.transaction_external_id;
-    this.account_external_id_debit = props.account_external_id_debit;
-    this.account_external_id_credit = props.account_external_id_credit;
-    this.transaction_type_id = props.transaction_type_id;
-    this.transaction_status_id = props.transaction_status_id;
+    this.transactionExternalId = props.transactionExternalId;
+    this.accountExternalIdDebit = props.accountExternalIdDebit;
+    this.accountExternalIdCredit = props.accountExternalIdCredit;
+    this.transactionTypeId = props.transactionTypeId;
+    this.transactionStatusId = props.transactionStatusId;
     this.value = props.value;
-    this.created_at = props.created_at;
+    this.createdAt = props.createdAt;
   }
 
   /**
@@ -50,20 +50,20 @@ export class Transaction {
 
     return new Transaction({
       ...data,
-      transaction_external_id: uuidv7(),
-      transaction_status_id: TRANSACTION_STATUS_ID.PENDING,
-      created_at: new Date(),
+      transactionExternalId: uuidv7(),
+      transactionStatusId: TRANSACTION_STATUS_ID.PENDING,
+      createdAt: new Date(),
     });
   }
 
   toCreatedEvent(): TransactionCreatedEvent {
     return {
-      transaction_external_id: this.transaction_external_id,
-      account_external_id_debit: this.account_external_id_debit,
-      account_external_id_credit: this.account_external_id_credit,
-      transaction_type_id: this.transaction_type_id,
+      transactionExternalId: this.transactionExternalId,
+      accountExternalIdDebit: this.accountExternalIdDebit,
+      accountExternalIdCredit: this.accountExternalIdCredit,
+      transactionTypeId: this.transactionTypeId,
       value: this.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-      created_at: this.created_at.toISOString(),
+      createdAt: this.createdAt.toISOString(),
     };
   }
 }

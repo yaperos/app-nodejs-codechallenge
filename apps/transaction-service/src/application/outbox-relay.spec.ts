@@ -40,7 +40,7 @@ describe('OutboxRelay', () => {
       await expect(relay.publishPending()).resolves.toBe(2 * RELAY_BATCH_SIZE + 3);
       expect(outbox.processPendingBatch).toHaveBeenCalledTimes(3);
       expect(outbox.processPendingBatch).toHaveBeenCalledWith(
-        { min_age_ms: RELAY_MIN_AGE_MS, limit: RELAY_BATCH_SIZE },
+        { minAgeMs: RELAY_MIN_AGE_MS, limit: RELAY_BATCH_SIZE },
         expect.any(Function),
       );
     });
@@ -89,7 +89,7 @@ describe('OutboxRelay', () => {
         expect(outbox.processPendingBatch).toHaveBeenCalledTimes(calls + 1);
       }
       expect(warn).toHaveBeenLastCalledWith(
-        expect.objectContaining({ next_attempt_in_ms: RELAY_MAX_INTERVAL_MS }),
+        expect.objectContaining({ nextAttemptInMs: RELAY_MAX_INTERVAL_MS }),
       );
 
       failing = false;

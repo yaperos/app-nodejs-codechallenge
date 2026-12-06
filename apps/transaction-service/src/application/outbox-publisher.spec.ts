@@ -123,7 +123,7 @@ describe('OutboxPublisher (micro-batches)', () => {
     );
     expect(published).toBe(MAX_BUFFERED_EVENTS);
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ max_buffered_events: MAX_BUFFERED_EVENTS }),
+      expect.objectContaining({ maxBufferedEvents: MAX_BUFFERED_EVENTS }),
     );
   });
 
