@@ -1,0 +1,15 @@
+{
+  "name": "@yape-transactions/event-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kafka topic names and event payload types shared by the services. Types and constants only.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
