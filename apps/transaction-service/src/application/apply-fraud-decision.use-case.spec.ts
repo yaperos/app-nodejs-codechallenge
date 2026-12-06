@@ -19,10 +19,10 @@ const APPROVED_VIEW: TransactionView = {
 function setup(updated: boolean) {
   const repository = {
     saveWithOutboxEvent: jest.fn<TransactionRepository['saveWithOutboxEvent']>(),
-    findView: jest.fn<TransactionRepository['findView']>(() => Promise.resolve(APPROVED_VIEW)),
+    findView: jest.fn<TransactionRepository['findView']>(),
     findByIdempotencyKey: jest.fn<TransactionRepository['findByIdempotencyKey']>(),
     updateStatusIfPending: jest.fn<TransactionRepository['updateStatusIfPending']>(() =>
-      Promise.resolve(updated),
+      Promise.resolve(updated ? APPROVED_VIEW : null),
     ),
   };
   const cache = {
@@ -55,12 +55,13 @@ describe('ApplyFraudDecisionUseCase', () => {
     expect(repository.updateStatusIfPending).toHaveBeenCalledWith(TRANSACTION_ID, statusId);
   });
 
-  it('refreshes the cached entry (if any) with the new status and the long TTL', async () => {
-    const { cache, useCase } = setup(true);
+  it('refreshes the cached entry (if any) with the updated view and the long TTL, without another read', async () => {
+    const { repository, cache, useCase } = setup(true);
 
     await useCase.execute({ transactionExternalId: TRANSACTION_ID, decision: 'approved' });
 
     expect(cache.refreshIfPresent).toHaveBeenCalledWith(APPROVED_VIEW, CACHE_TTL_SECONDS.final);
+    expect(repository.findView).not.toHaveBeenCalled();
   });
 
   it('does not fail nor touch the cache when nothing is updated', async () => {

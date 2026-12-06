@@ -12,16 +12,12 @@ import {
   type IdempotentTransactionRef,
   type TransactionRepository,
 } from '../domain/ports/transaction.repository.js';
-import {
-  TRANSACTION_VALUE_DECIMALS,
-  Transaction,
-  type NewTransaction,
-} from '../domain/transaction.js';
+import { Transaction, type NewTransaction } from '../domain/transaction.js';
 import {
   IdempotencyKeyConflictError,
   TransactionTypeNotFoundError,
 } from '../domain/transaction.errors.js';
-import type { TransactionView } from '../domain/transaction-view.js';
+import { toTransactionView, type TransactionView } from '../domain/transaction-view.js';
 import { OutboxPublisher } from './outbox-publisher.js';
 import { requestHash } from './request-hash.js';
 
@@ -100,13 +96,10 @@ export class CreateTransactionUseCase {
     // The event is committed in the outbox: publishing it never delays the response.
     this.outboxPublisher.enqueue({ ...event, id: outboxEventId });
 
-    return {
-      transactionExternalId: transaction.transactionExternalId,
-      transactionTypeName: typeName,
-      transactionStatusName: this.catalog.statusName(transaction.transactionStatusId),
-      value: transaction.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-      createdAt: transaction.createdAt.toISOString(),
-    };
+    return toTransactionView(transaction, {
+      typeName,
+      statusName: this.catalog.statusName(transaction.transactionStatusId),
+    });
   }
 
   /** Same request → the existing transaction; same key with another request → conflict. */

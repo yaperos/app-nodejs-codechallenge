@@ -43,12 +43,12 @@ export interface TransactionRepository {
   findByIdempotencyKey(key: string): Promise<IdempotentTransactionRef | null>;
 
   /**
-   * Moves a `pending` transaction to the given status. Returns false when nothing changed:
-   * the transaction does not exist or already has a final status (a final status never
-   * changes again).
+   * Moves a `pending` transaction to the given status and returns its updated view. Returns
+   * null when nothing changed: the transaction does not exist or already has a final status
+   * (a final status never changes again).
    */
   updateStatusIfPending(
     transactionExternalId: string,
     transactionStatusId: TransactionStatusId,
-  ): Promise<boolean>;
+  ): Promise<TransactionView | null>;
 }

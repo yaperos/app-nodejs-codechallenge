@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { EventMessage } from '../../domain/ports/event-publisher.js';
 import type { OutboxEventId } from '../../domain/ports/outbox.repository.js';
+import {
+  TRANSACTION_CATALOG,
+  type TransactionCatalog,
+} from '../../domain/ports/transaction-catalog.js';
 import {
   IdempotencyKeyTakenError,
   type IdempotencyRecord,
@@ -12,13 +16,33 @@ import {
   TRANSACTION_STATUS_ID,
   type TransactionStatusId,
 } from '../../domain/transaction-status.js';
-import type { TransactionView } from '../../domain/transaction-view.js';
+import { toTransactionView, type TransactionView } from '../../domain/transaction-view.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from './prisma.service.js';
 
+/** Only the columns a view needs; the type and status names come from the in-memory catalog. */
+const VIEW_COLUMNS = {
+  transactionExternalId: true,
+  transactionTypeId: true,
+  transactionStatusId: true,
+  value: true,
+  createdAt: true,
+} as const;
+
+interface ViewRow {
+  transactionExternalId: string;
+  transactionTypeId: number;
+  transactionStatusId: number;
+  value: Prisma.Decimal;
+  createdAt: Date;
+}
+
 @Injectable()
 export class PrismaTransactionRepository implements TransactionRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(TRANSACTION_CATALOG) private readonly catalog: TransactionCatalog,
+  ) {}
 
   async saveWithOutboxEvent(
     transaction: Transaction,
@@ -78,35 +102,39 @@ export class PrismaTransactionRepository implements TransactionRepository {
   }
 
   async findView(transactionExternalId: string): Promise<TransactionView | null> {
+    // A single-table read by primary key: no joins with the catalog tables.
     const row = await this.prisma.transaction.findUnique({
       where: { transactionExternalId },
-      include: { transactionType: true, transactionStatus: true },
+      select: VIEW_COLUMNS,
     });
-
-    if (!row) {
-      return null;
-    }
-
-    return {
-      transactionExternalId: row.transactionExternalId,
-      transactionTypeName: row.transactionType.name,
-      transactionStatusName: row.transactionStatus.name,
-      value: row.value.toFixed(TRANSACTION_VALUE_DECIMALS),
-      createdAt: row.createdAt.toISOString(),
-    };
+    return row ? this.toView(row) : null;
   }
 
   async updateStatusIfPending(
     transactionExternalId: string,
     transactionStatusId: TransactionStatusId,
-  ): Promise<boolean> {
-    // Conditional UPDATE: a duplicate decision or a transaction already in a final status
-    // updates 0 rows, with no locks and no read-before-write.
-    const result = await this.prisma.transaction.updateMany({
+  ): Promise<TransactionView | null> {
+    // Conditional UPDATE ... RETURNING: a duplicate decision or a transaction already in a final
+    // status updates 0 rows, with no locks and no read-before-write; the updated row comes back
+    // in the same round trip, so the caller needs no extra read to refresh the cache.
+    const [row] = await this.prisma.transaction.updateManyAndReturn({
       where: { transactionExternalId, transactionStatusId: TRANSACTION_STATUS_ID.PENDING },
       data: { transactionStatusId, updatedAt: new Date() },
+      select: VIEW_COLUMNS,
     });
-    return result.count === 1;
+    return row ? this.toView(row) : null;
+  }
+
+  private toView(row: ViewRow): TransactionView {
+    const typeName = this.catalog.findTypeName(row.transactionTypeId);
+    if (typeName === undefined) {
+      throw new Error(`Transaction type ${row.transactionTypeId} is missing from the catalog`);
+    }
+    return toTransactionView(row, {
+      typeName,
+      // The foreign key only admits catalog ids.
+      statusName: this.catalog.statusName(row.transactionStatusId as TransactionStatusId),
+    });
   }
 }
 

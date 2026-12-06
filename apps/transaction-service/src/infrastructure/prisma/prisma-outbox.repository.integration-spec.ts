@@ -13,6 +13,7 @@ import {
 } from '../../test/containers.js';
 import { KafkaEventPublisher } from '../kafka/kafka-event-publisher.js';
 import { PrismaOutboxRepository } from './prisma-outbox.repository.js';
+import { PrismaTransactionCatalog } from './prisma-transaction.catalog.js';
 import { PrismaTransactionRepository } from './prisma-transaction.repository.js';
 import { PrismaService } from './prisma.service.js';
 
@@ -32,7 +33,7 @@ describe('Outbox relay batches (Postgres + Kafka)', () => {
     [postgres, kafka] = await Promise.all([startPostgres(), startKafka()]);
     prisma = new PrismaService(fakeConfig({ DATABASE_URL: postgres.databaseUrl }));
     await prisma.$connect();
-    transactions = new PrismaTransactionRepository(prisma);
+    transactions = new PrismaTransactionRepository(prisma, new PrismaTransactionCatalog(prisma));
     outbox = new PrismaOutboxRepository(prisma);
     publisher = new KafkaEventPublisher(kafka.kafka);
   });

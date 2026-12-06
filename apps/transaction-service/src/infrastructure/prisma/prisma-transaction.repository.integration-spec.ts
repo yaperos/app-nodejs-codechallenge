@@ -5,6 +5,7 @@ import { IdempotencyKeyTakenError } from '../../domain/ports/transaction.reposit
 import { Transaction } from '../../domain/transaction.js';
 import { TRANSACTION_STATUS_ID } from '../../domain/transaction-status.js';
 import { fakeConfig, startPostgres, type PostgresFixture } from '../../test/containers.js';
+import { PrismaTransactionCatalog } from './prisma-transaction.catalog.js';
 import { PrismaTransactionRepository } from './prisma-transaction.repository.js';
 import { PrismaService } from './prisma.service.js';
 
@@ -34,7 +35,9 @@ describe('PrismaTransactionRepository (Postgres)', () => {
     postgres = await startPostgres();
     prisma = new PrismaService(fakeConfig({ DATABASE_URL: postgres.databaseUrl }));
     await prisma.$connect();
-    repository = new PrismaTransactionRepository(prisma);
+    const catalog = new PrismaTransactionCatalog(prisma);
+    await catalog.onModuleInit();
+    repository = new PrismaTransactionRepository(prisma, catalog);
   });
 
   afterAll(async () => {
@@ -87,13 +90,20 @@ describe('PrismaTransactionRepository (Postgres)', () => {
     await repository.saveWithOutboxEvent(transaction, createdEvent(transaction));
     const id = transaction.transactionExternalId;
 
+    // The updated view comes back from the UPDATE itself.
     await expect(
       repository.updateStatusIfPending(id, TRANSACTION_STATUS_ID.APPROVED),
-    ).resolves.toBe(true);
+    ).resolves.toEqual({
+      transactionExternalId: id,
+      transactionTypeName: 'Transferencia',
+      transactionStatusName: 'approved',
+      value: '120.00',
+      createdAt: transaction.createdAt.toISOString(),
+    });
     // Already final: a duplicate or late decision changes nothing.
     await expect(
       repository.updateStatusIfPending(id, TRANSACTION_STATUS_ID.REJECTED),
-    ).resolves.toBe(false);
+    ).resolves.toBeNull();
     await expect(repository.findView(id)).resolves.toMatchObject({
       transactionStatusName: 'approved',
     });

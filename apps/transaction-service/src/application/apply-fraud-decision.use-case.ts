@@ -6,6 +6,7 @@ import {
   type TransactionRepository,
 } from '../domain/ports/transaction.repository.js';
 import { TRANSACTION_STATUS_ID, type TransactionStatusId } from '../domain/transaction-status.js';
+import type { TransactionView } from '../domain/transaction-view.js';
 import { errorMessage } from '../shared/error-message.js';
 import { CACHE_TTL_SECONDS } from './transaction-cache.policy.js';
 
@@ -34,12 +35,12 @@ export class ApplyFraudDecisionUseCase {
 
   /** Idempotent: a duplicate decision, or one for a transaction already final, changes nothing. */
   async execute(command: ApplyFraudDecisionCommand): Promise<void> {
-    const updated = await this.transactions.updateStatusIfPending(
+    const view = await this.transactions.updateStatusIfPending(
       command.transactionExternalId,
       STATUS_BY_DECISION[command.decision],
     );
 
-    if (!updated) {
+    if (!view) {
       this.logger.log({
         message: 'Decision ignored: duplicate, or the transaction is not pending',
         transactionExternalId: command.transactionExternalId,
@@ -53,24 +54,22 @@ export class ApplyFraudDecisionUseCase {
       transactionExternalId: command.transactionExternalId,
       decision: command.decision,
     });
-    await this.refreshCache(command.transactionExternalId);
+    await this.refreshCache(view);
   }
 
   /**
+   * The view comes from the UPDATE itself, so refreshing the cache costs no extra read.
    * Best effort: the status is already stored. Rethrowing would make the consumer retry the
    * message (blocking its partition) for as long as Redis is down; a stale `pending` entry
    * expires on its own within its short TTL.
    */
-  private async refreshCache(transactionExternalId: string): Promise<void> {
+  private async refreshCache(view: TransactionView): Promise<void> {
     try {
-      const view = await this.transactions.findView(transactionExternalId);
-      if (view) {
-        await this.cache.refreshIfPresent(view, CACHE_TTL_SECONDS.final);
-      }
+      await this.cache.refreshIfPresent(view, CACHE_TTL_SECONDS.final);
     } catch (error) {
       this.logger.warn({
         message: 'Cache refresh failed; the cached entry expires on its own',
-        transactionExternalId,
+        transactionExternalId: view.transactionExternalId,
         error: errorMessage(error),
       });
     }
