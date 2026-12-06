@@ -1,4 +1,5 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { jest } from '@jest/globals';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import {
   IdempotencyKeyConflictError,
@@ -8,6 +9,7 @@ import {
   BAD_USER_INPUT,
   GraphqlExceptionFilter,
   IDEMPOTENCY_KEY_CONFLICT,
+  INTERNAL_SERVER_ERROR,
 } from './graphql-exception.filter.js';
 
 describe('GraphqlExceptionFilter', () => {
@@ -38,11 +40,37 @@ describe('GraphqlExceptionFilter', () => {
     expect(result.extensions).toEqual({ code: IDEMPOTENCY_KEY_CONFLICT });
   });
 
-  it('leaves any other error untouched', () => {
-    const unexpected = new Error('database is down');
+  it('lets GraphQL errors and other client HTTP errors through', () => {
+    const graphqlError = new GraphQLError('Cannot query field "x"');
     const notFound = new NotFoundException();
 
-    expect(filter.catch(unexpected)).toBe(unexpected);
+    expect(filter.catch(graphqlError)).toBe(graphqlError);
     expect(filter.catch(notFound)).toBe(notFound);
+  });
+
+  describe('an unexpected error', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('reaches the client as a generic internal error, without its message', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const internal = new Error('Invalid `prisma.transaction.findUnique()` invocation: timeout');
+
+      const result = filter.catch(internal) as GraphQLError;
+
+      expect(result).toBeInstanceOf(GraphQLError);
+      expect(result.message).toBe('Internal server error');
+      expect(result.extensions).toEqual({ code: INTERNAL_SERVER_ERROR });
+    });
+
+    it('is logged in full', () => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const internal = new Error('connection refused');
+
+      filter.catch(internal);
+
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ error: 'connection refused', stack: internal.stack }),
+      );
+    });
   });
 });
