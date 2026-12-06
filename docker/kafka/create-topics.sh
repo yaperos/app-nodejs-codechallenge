@@ -7,6 +7,10 @@ set -eu
 
 BOOTSTRAP_SERVER="${BOOTSTRAP_SERVER:-kafka:29092}"
 REPLICATION_FACTOR=1
+# Partitions of the main topics (the upper bound of parallel consumers). Existing topics are
+# not altered (--if-not-exists); adding partitions later would move keys to other partitions.
+PARTITIONS="${KAFKA_TOPIC_PARTITIONS:-3}"
+DLQ_PARTITIONS=1
 
 create_topic() {
   topic="$1"
@@ -19,9 +23,9 @@ create_topic() {
     --replication-factor "$REPLICATION_FACTOR"
 }
 
-create_topic transaction.created 3
-create_topic anti-fraud.transaction-evaluated 3
-create_topic transaction.created.dlq 1
-create_topic anti-fraud.transaction-evaluated.dlq 1
+create_topic transaction.created "$PARTITIONS"
+create_topic anti-fraud.transaction-evaluated "$PARTITIONS"
+create_topic transaction.created.dlq "$DLQ_PARTITIONS"
+create_topic anti-fraud.transaction-evaluated.dlq "$DLQ_PARTITIONS"
 
 echo "Kafka topics ready"

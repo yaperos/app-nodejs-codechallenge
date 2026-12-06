@@ -4,12 +4,14 @@ import { TOPICS } from '@yape-transactions/event-contracts';
 import type { Kafka } from 'kafkajs';
 import { fakeConfig } from '../../test/config.js';
 import type { DeadLetterPublisher } from './dead-letter.publisher.js';
-import { CONSUMER_PARTITIONS_CONCURRENCY, KafkaSubscriber } from './kafka-subscriber.js';
+import { KafkaSubscriber } from './kafka-subscriber.js';
+
+const PARTITIONS_CONCURRENCY = 12;
 
 describe('KafkaSubscriber', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('consumes the partitions of the topic in parallel, from the beginning for a new group', async () => {
+  it('consumes as many partitions in parallel as configured, from the beginning for a new group', async () => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const consumer = {
       events: { CRASH: 'consumer.crash' },
@@ -22,7 +24,10 @@ describe('KafkaSubscriber', () => {
     const kafka = { consumer: () => consumer } as unknown as Kafka;
     const subscriber = new KafkaSubscriber(
       kafka,
-      fakeConfig({ KAFKA_GROUP_ID: 'anti-fraud-service' }),
+      fakeConfig({
+        KAFKA_GROUP_ID: 'anti-fraud-service',
+        KAFKA_PARTITIONS_CONCURRENCY: PARTITIONS_CONCURRENCY,
+      }),
       {} as DeadLetterPublisher,
     );
 
@@ -34,7 +39,7 @@ describe('KafkaSubscriber', () => {
       fromBeginning: true,
     });
     expect(consumer.run).toHaveBeenCalledWith(
-      expect.objectContaining({ partitionsConsumedConcurrently: CONSUMER_PARTITIONS_CONCURRENCY }),
+      expect.objectContaining({ partitionsConsumedConcurrently: PARTITIONS_CONCURRENCY }),
     );
     await subscriber.onModuleDestroy();
   });

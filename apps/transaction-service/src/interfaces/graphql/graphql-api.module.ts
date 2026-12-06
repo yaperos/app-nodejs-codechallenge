@@ -1,22 +1,40 @@
+import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
+import type { EnvironmentVariables } from '../../config/environment.js';
+
+/**
+ * GraphQL server options. Introspection and the Apollo Sandbox page are only enabled with
+ * GRAPHQL_PLAYGROUND_ENABLED: docker-compose turns them on so the API can be explored at
+ * http://localhost:3000/graphql, and any other deployment gets them off by default (they would
+ * publish the full map of the API).
+ */
+export function graphqlOptions(playgroundEnabled: boolean): Omit<ApolloDriverConfig, 'driver'> {
+  return {
+    // Code-first: the schema is generated in memory from the decorated classes.
+    autoSchemaFile: true,
+    sortSchema: true,
+    // Exposes the HTTP request to resolvers (e.g. to read the Idempotency-Key header).
+    context: ({ req }: { req: unknown }) => ({ req }),
+    introspection: playgroundEnabled,
+    plugins: [
+      playgroundEnabled
+        ? ApolloServerPluginLandingPageLocalDefault()
+        : ApolloServerPluginLandingPageDisabled(),
+    ],
+  };
+}
 
 @Module({
   imports: [
-    GraphQLModule.forRoot<ApolloDriverConfig>({
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      // Code-first: the schema is generated in memory from the decorated classes.
-      autoSchemaFile: true,
-      sortSchema: true,
-      // Exposes the HTTP request to resolvers (e.g. to read the Idempotency-Key header).
-      context: ({ req }: { req: unknown }) => ({ req }),
-      // Introspection and the Apollo Sandbox page are enabled on purpose, so the API can be
-      // explored at http://localhost:3000/graphql during the evaluation. In a real production
-      // deployment both would be disabled.
-      introspection: true,
-      plugins: [ApolloServerPluginLandingPageLocalDefault()],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<EnvironmentVariables, true>) =>
+        graphqlOptions(config.get('GRAPHQL_PLAYGROUND_ENABLED', { infer: true })),
     }),
   ],
 })

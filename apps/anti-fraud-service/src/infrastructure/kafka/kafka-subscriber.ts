@@ -13,14 +13,6 @@ import { MessageProcessor, type MessageHandler } from './message-processor.js';
 const CONSUMER_START_RETRY_DELAY_MS = 5_000;
 
 /**
- * Partitions processed in parallel by one instance (the topics have 3 partitions). Messages of
- * a partition are still processed one at a time and in order, so the events of a transaction
- * (same key, same partition) stay ordered, and a message being retried only blocks its own
- * partition.
- */
-export const CONSUMER_PARTITIONS_CONCURRENCY = 3;
-
-/**
  * Consumes one topic with the service's consumer group. The offset of a message is committed
  * only after it is processed (see MessageProcessor for the error policy), so a crash means
  * the message is delivered again (handlers are idempotent).
@@ -30,6 +22,13 @@ export class KafkaSubscriber implements OnModuleDestroy {
   private readonly logger = new Logger(KafkaSubscriber.name);
   private readonly consumer: Consumer;
   private readonly processor: MessageProcessor;
+  /**
+   * Partitions processed in parallel by this instance (KAFKA_PARTITIONS_CONCURRENCY). Messages of
+   * a partition are still processed one at a time and in order, so the events of a transaction
+   * (same key, same partition) stay ordered, and a message being retried only blocks its own
+   * partition.
+   */
+  private readonly partitionsConcurrency: number;
   private stopping = false;
 
   constructor(
@@ -38,6 +37,7 @@ export class KafkaSubscriber implements OnModuleDestroy {
     deadLetters: DeadLetterPublisher,
   ) {
     this.processor = new MessageProcessor(deadLetters);
+    this.partitionsConcurrency = config.get('KAFKA_PARTITIONS_CONCURRENCY', { infer: true });
     this.consumer = kafka.consumer({ groupId: config.get('KAFKA_GROUP_ID', { infer: true }) });
     this.consumer.on(this.consumer.events.CRASH, (event) => {
       this.logger.error({
@@ -66,7 +66,7 @@ export class KafkaSubscriber implements OnModuleDestroy {
         // the group existed are not skipped.
         await this.consumer.subscribe({ topics: [topic], fromBeginning: true });
         await this.consumer.run({
-          partitionsConsumedConcurrently: CONSUMER_PARTITIONS_CONCURRENCY,
+          partitionsConsumedConcurrently: this.partitionsConcurrency,
           eachMessage: (payload) =>
             this.processor.process(
               {
