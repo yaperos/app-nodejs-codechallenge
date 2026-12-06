@@ -5,6 +5,7 @@ import { HealthController } from './health.controller.js';
 import { DatabaseHealthIndicator } from './indicators/database.health.js';
 import { KafkaHealthIndicator } from './indicators/kafka.health.js';
 import { RedisHealthProbe, type ComponentStatus } from './indicators/redis.health.js';
+import { ShutdownState } from './shutdown-state.js';
 
 type Status = 'up' | 'down';
 
@@ -12,11 +13,14 @@ function indicator(key: string, status: Status): HealthIndicatorResult {
   return { [key]: { status } };
 }
 
-async function createController(statuses: {
-  database: Status;
-  kafka: Status;
-  redis: Status;
-}): Promise<HealthController> {
+async function createController(
+  statuses: {
+    database: Status;
+    kafka: Status;
+    redis: Status;
+  },
+  shutdown = new ShutdownState(),
+): Promise<HealthController> {
   const moduleRef = await Test.createTestingModule({
     imports: [TerminusModule.forRoot({ logger: false })],
     controllers: [HealthController],
@@ -37,6 +41,7 @@ async function createController(statuses: {
           check: (): Promise<ComponentStatus> => Promise.resolve({ status: statuses.redis }),
         },
       },
+      { provide: ShutdownState, useValue: shutdown },
     ],
   }).compile();
 
@@ -91,6 +96,17 @@ describe('HealthController', () => {
           redis: { status: 'down' },
         },
       });
+    });
+
+    it('is not ready while shutting down (503), so the load balancer drains the instance', async () => {
+      const shutdown = new ShutdownState();
+      const controller = await createController(
+        { database: 'up', kafka: 'up', redis: 'up' },
+        shutdown,
+      );
+      shutdown.startDraining();
+
+      await expect(controller.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
     it('is not ready without the database (503)', async () => {

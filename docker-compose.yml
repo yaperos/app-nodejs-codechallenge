@@ -155,6 +155,9 @@ services:
         condition: service_completed_successfully
       transaction-migrate:
         condition: service_completed_successfully
+    # On SIGTERM it drains for 6 s (readiness fails, Traefik stops routing here), then flushes
+    # and closes; the default 10 s before SIGKILL would be too tight.
+    stop_grace_period: 30s
     healthcheck:
       # Readiness, not the full report: with Kafka down the service keeps accepting transactions.
       test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health/ready > /dev/null || exit 1']
