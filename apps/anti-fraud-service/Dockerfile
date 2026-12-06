@@ -45,7 +45,11 @@ COPY apps/transaction-service/package.json apps/transaction-service/
 COPY apps/anti-fraud-service/package.json apps/anti-fraud-service/
 COPY e2e/package.json e2e/
 COPY stress/package.json stress/
-RUN npm ci --omit=dev --workspace apps/anti-fraud-service --include-workspace-root --no-audit --no-fund \
+# Only what production code needs. Tooling that a runtime package lists as an optional or peer
+# dependency (the Prisma CLI and Studio, TypeScript, React) is omitted too: npm marks it
+# devOptional, so --omit=dev alone would keep it.
+RUN npm ci --omit=dev --omit=optional --omit=peer --workspace apps/anti-fraud-service \
+     --include-workspace-root --no-audit --no-fund \
   && npm cache clean --force
 COPY --from=build /app/packages/event-contracts/dist packages/event-contracts/dist
 COPY --from=build /app/apps/anti-fraud-service/dist apps/anti-fraud-service/dist
