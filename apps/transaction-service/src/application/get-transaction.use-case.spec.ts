@@ -15,6 +15,7 @@ function createUseCase(view: TransactionView | null): GetTransactionUseCase {
   const repository = {
     saveWithOutboxEvent: jest.fn<TransactionRepository['saveWithOutboxEvent']>(),
     findView: jest.fn<TransactionRepository['findView']>(() => Promise.resolve(view)),
+    updateStatusIfPending: jest.fn<TransactionRepository['updateStatusIfPending']>(),
   };
   return new GetTransactionUseCase(repository);
 }

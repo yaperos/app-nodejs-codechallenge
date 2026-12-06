@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ApplyFraudDecisionUseCase } from './application/apply-fraud-decision.use-case.js';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case.js';
 import { GetTransactionUseCase } from './application/get-transaction.use-case.js';
 import { OutboxPublisher } from './application/outbox-publisher.js';
@@ -7,10 +8,12 @@ import { OUTBOX_REPOSITORY } from './domain/ports/outbox.repository.js';
 import { TRANSACTION_CATALOG } from './domain/ports/transaction-catalog.js';
 import { TRANSACTION_REPOSITORY } from './domain/ports/transaction.repository.js';
 import { KafkaEventPublisher } from './infrastructure/kafka/kafka-event-publisher.js';
+import { KafkaSubscriber } from './infrastructure/kafka/kafka-subscriber.js';
 import { PrismaOutboxRepository } from './infrastructure/prisma/prisma-outbox.repository.js';
 import { PrismaTransactionCatalog } from './infrastructure/prisma/prisma-transaction.catalog.js';
 import { PrismaTransactionRepository } from './infrastructure/prisma/prisma-transaction.repository.js';
 import { TransactionResolver } from './interfaces/graphql/transaction.resolver.js';
+import { TransactionEvaluatedHandler } from './interfaces/kafka/transaction-evaluated.handler.js';
 
 /** Wires the ports (domain) to their adapters (infrastructure). */
 @Module({
@@ -22,7 +25,10 @@ import { TransactionResolver } from './interfaces/graphql/transaction.resolver.j
     OutboxPublisher,
     CreateTransactionUseCase,
     GetTransactionUseCase,
+    ApplyFraudDecisionUseCase,
+    KafkaSubscriber,
     TransactionResolver,
+    TransactionEvaluatedHandler,
   ],
 })
 export class TransactionsModule {}

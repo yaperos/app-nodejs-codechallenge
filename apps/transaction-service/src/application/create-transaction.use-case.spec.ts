@@ -26,6 +26,7 @@ function setup() {
       Promise.resolve(OUTBOX_EVENT_ID),
     ),
     findView: jest.fn<TransactionRepository['findView']>(),
+    updateStatusIfPending: jest.fn<TransactionRepository['updateStatusIfPending']>(),
   };
   const catalog: TransactionCatalog = {
     findTypeName: (id) => (id === 1 ? 'Transferencia' : undefined),

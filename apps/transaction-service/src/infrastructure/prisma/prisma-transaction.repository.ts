@@ -3,6 +3,10 @@ import type { EventMessage } from '../../domain/ports/event-publisher.js';
 import type { OutboxEventId } from '../../domain/ports/outbox.repository.js';
 import type { TransactionRepository } from '../../domain/ports/transaction.repository.js';
 import { TRANSACTION_VALUE_DECIMALS, type Transaction } from '../../domain/transaction.js';
+import {
+  TRANSACTION_STATUS_ID,
+  type TransactionStatusId,
+} from '../../domain/transaction-status.js';
 import type { TransactionView } from '../../domain/transaction-view.js';
 import { PrismaService } from './prisma.service.js';
 
@@ -56,5 +60,18 @@ export class PrismaTransactionRepository implements TransactionRepository {
       value: row.value.toFixed(TRANSACTION_VALUE_DECIMALS),
       created_at: row.created_at.toISOString(),
     };
+  }
+
+  async updateStatusIfPending(
+    transaction_external_id: string,
+    transaction_status_id: TransactionStatusId,
+  ): Promise<boolean> {
+    // Conditional UPDATE: a duplicate decision or a transaction already in a final status
+    // updates 0 rows, with no locks and no read-before-write.
+    const result = await this.prisma.transaction.updateMany({
+      where: { transaction_external_id, transaction_status_id: TRANSACTION_STATUS_ID.PENDING },
+      data: { transaction_status_id, updated_at: new Date() },
+    });
+    return result.count === 1;
   }
 }
