@@ -3,10 +3,15 @@ import { HealthCheckService, type HealthCheckResult } from '@nestjs/terminus';
 import { DatabaseHealthIndicator } from './indicators/database.health.js';
 import { KafkaHealthIndicator } from './indicators/kafka.health.js';
 import { RedisHealthProbe } from './indicators/redis.health.js';
+import { informational } from './informational.js';
 
 /**
- * Single health endpoint. The database and Kafka are critical: if either is down the
- * response is 503. Redis is informational and only appears in the details.
+ * Three questions, three endpoints:
+ * - /health/live:  is the process alive? No dependencies; a failure means "restart me".
+ * - /health/ready: can it serve requests? Only the database is required. Kafka is not: while it
+ *   is down, transactions are still created and their events wait in the outbox, so the instance
+ *   must keep receiving traffic. Kafka and Redis are reported for information.
+ * - /health:       full report for monitoring and alerts (the database and Kafka are critical).
  */
 @Controller('health')
 export class HealthController {
@@ -16,6 +21,22 @@ export class HealthController {
     private readonly kafka: KafkaHealthIndicator,
     private readonly redis: RedisHealthProbe,
   ) {}
+
+  @Get('live')
+  live(): Promise<HealthCheckResult> {
+    return this.health.check([]);
+  }
+
+  @Get('ready')
+  async ready(): Promise<HealthCheckResult> {
+    const [result, kafka, redis] = await Promise.all([
+      this.health.check([() => this.database.isHealthy('database')]),
+      informational('kafka', () => this.kafka.isHealthy('kafka')),
+      this.redis.check(),
+    ]);
+
+    return { ...result, details: { ...result.details, kafka, redis } };
+  }
 
   @Get()
   async check(): Promise<HealthCheckResult> {

@@ -52,5 +52,12 @@ describe('HealthController', () => {
     const controller = await createController(statuses);
 
     await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(controller.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('is alive while the process answers, whatever the state of the dependencies', async () => {
+    const controller = await createController({ database: 'down', kafka: 'down' });
+
+    await expect(controller.live()).resolves.toMatchObject({ status: 'ok' });
   });
 });

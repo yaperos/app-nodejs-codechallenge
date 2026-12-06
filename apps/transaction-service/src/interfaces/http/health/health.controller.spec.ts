@@ -70,4 +70,33 @@ describe('HealthController', () => {
 
     await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
+
+  describe('liveness (/health/live)', () => {
+    it('is ok while the process answers, whatever the state of the dependencies', async () => {
+      const controller = await createController({ database: 'down', kafka: 'down', redis: 'down' });
+
+      await expect(controller.live()).resolves.toMatchObject({ status: 'ok' });
+    });
+  });
+
+  describe('readiness (/health/ready)', () => {
+    it('stays ready when Kafka and Redis are down (transactions wait in the outbox)', async () => {
+      const controller = await createController({ database: 'up', kafka: 'down', redis: 'down' });
+
+      await expect(controller.ready()).resolves.toMatchObject({
+        status: 'ok',
+        details: {
+          database: { status: 'up' },
+          kafka: { status: 'down' },
+          redis: { status: 'down' },
+        },
+      });
+    });
+
+    it('is not ready without the database (503)', async () => {
+      const controller = await createController({ database: 'down', kafka: 'up', redis: 'up' });
+
+      await expect(controller.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+  });
 });

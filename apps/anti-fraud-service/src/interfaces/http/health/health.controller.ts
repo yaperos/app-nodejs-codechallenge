@@ -4,8 +4,10 @@ import { DatabaseHealthIndicator } from './indicators/database.health.js';
 import { KafkaHealthIndicator } from './indicators/kafka.health.js';
 
 /**
- * Single health endpoint (the service has no public API). The database and Kafka are
- * critical: if either is down the response is 503.
+ * The service has no public API; it only works through Kafka.
+ * - /health/live:  is the process alive? No dependencies; a failure means "restart me".
+ * - /health/ready: can it do its work? It needs both the database and Kafka.
+ * - /health:       same report as readiness, for monitoring and alerts.
  */
 @Controller('health')
 export class HealthController {
@@ -14,6 +16,16 @@ export class HealthController {
     private readonly database: DatabaseHealthIndicator,
     private readonly kafka: KafkaHealthIndicator,
   ) {}
+
+  @Get('live')
+  live(): Promise<HealthCheckResult> {
+    return this.health.check([]);
+  }
+
+  @Get('ready')
+  ready(): Promise<HealthCheckResult> {
+    return this.check();
+  }
 
   @Get()
   check(): Promise<HealthCheckResult> {
