@@ -20,6 +20,7 @@ function setup(updated: boolean) {
   const repository = {
     saveWithOutboxEvent: jest.fn<TransactionRepository['saveWithOutboxEvent']>(),
     findView: jest.fn<TransactionRepository['findView']>(() => Promise.resolve(APPROVED_VIEW)),
+    findByIdempotencyKey: jest.fn<TransactionRepository['findByIdempotencyKey']>(),
     updateStatusIfPending: jest.fn<TransactionRepository['updateStatusIfPending']>(() =>
       Promise.resolve(updated),
     ),

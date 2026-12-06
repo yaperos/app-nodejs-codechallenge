@@ -23,6 +23,7 @@ function setup(options: { stored?: TransactionView | null; cached?: TransactionV
     findView: jest.fn<TransactionRepository['findView']>(() =>
       Promise.resolve(options.stored ?? null),
     ),
+    findByIdempotencyKey: jest.fn<TransactionRepository['findByIdempotencyKey']>(),
     updateStatusIfPending: jest.fn<TransactionRepository['updateStatusIfPending']>(),
   };
   const cache = {

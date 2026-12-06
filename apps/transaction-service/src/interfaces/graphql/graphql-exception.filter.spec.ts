@@ -1,7 +1,14 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
-import { TransactionTypeNotFoundError } from '../../domain/transaction.errors.js';
-import { BAD_USER_INPUT, GraphqlExceptionFilter } from './graphql-exception.filter.js';
+import {
+  IdempotencyKeyConflictError,
+  TransactionTypeNotFoundError,
+} from '../../domain/transaction.errors.js';
+import {
+  BAD_USER_INPUT,
+  GraphqlExceptionFilter,
+  IDEMPOTENCY_KEY_CONFLICT,
+} from './graphql-exception.filter.js';
 
 describe('GraphqlExceptionFilter', () => {
   const filter = new GraphqlExceptionFilter();
@@ -23,6 +30,12 @@ describe('GraphqlExceptionFilter', () => {
 
     expect(result.message).toBe('Transaction type 99 does not exist');
     expect(result.extensions).toEqual({ code: BAD_USER_INPUT });
+  });
+
+  it('maps a reused Idempotency-Key to its own code', () => {
+    const result = filter.catch(new IdempotencyKeyConflictError()) as GraphQLError;
+
+    expect(result.extensions).toEqual({ code: IDEMPOTENCY_KEY_CONFLICT });
   });
 
   it('leaves any other error untouched', () => {
