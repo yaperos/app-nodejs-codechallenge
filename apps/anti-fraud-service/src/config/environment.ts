@@ -12,6 +12,7 @@ import {
   ValidateIf,
   validateSync,
 } from 'class-validator';
+import { LOG_LEVELS, type LogLevelName } from '../shared/json-logger.js';
 
 const MIN_PORT = 1;
 const MAX_PORT = 65_535;
@@ -90,6 +91,10 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   KAFKA_SASL_PASSWORD?: string;
+
+  /** Minimum severity written to the logs: error, warn, info or debug. */
+  @IsIn(LOG_LEVELS)
+  LOG_LEVEL: LogLevelName = 'info';
 }
 
 /** Validates the environment at startup so the service fails fast on a missing variable. */

@@ -41,7 +41,9 @@ export class ApplyFraudDecisionUseCase {
     );
 
     if (!view) {
-      this.logger.log({
+      // Expected for a redelivered event; worth a look if it is frequent (decisions that do not
+      // match any pending transaction).
+      this.logger.warn({
         message: 'Decision ignored: duplicate, or the transaction is not pending',
         transactionExternalId: command.transactionExternalId,
         decision: command.decision,

@@ -64,14 +64,14 @@ describe('ApplyFraudDecisionUseCase', () => {
     expect(repository.findView).not.toHaveBeenCalled();
   });
 
-  it('does not fail nor touch the cache when nothing is updated', async () => {
-    const { cache, log, useCase } = setup(false);
+  it('does not fail nor touch the cache when nothing is updated, and warns about it', async () => {
+    const { cache, warn, useCase } = setup(false);
 
     await expect(
       useCase.execute({ transactionExternalId: TRANSACTION_ID, decision: 'approved' }),
     ).resolves.toBeUndefined();
     expect(cache.refreshIfPresent).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ transactionExternalId: TRANSACTION_ID }),
     );
   });

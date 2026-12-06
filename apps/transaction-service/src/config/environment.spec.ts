@@ -51,6 +51,12 @@ describe('validate (environment)', () => {
     expect(environment.GRAPHQL_PLAYGROUND_ENABLED).toBe(false);
   });
 
+  it('reads the log level, info by default, and rejects an unknown one', () => {
+    expect(validate(VALID_ENVIRONMENT).LOG_LEVEL).toBe('info');
+    expect(validate({ ...VALID_ENVIRONMENT, LOG_LEVEL: 'warn' }).LOG_LEVEL).toBe('warn');
+    expect(() => validate({ ...VALID_ENVIRONMENT, LOG_LEVEL: 'verbose' })).toThrow(/LOG_LEVEL/);
+  });
+
   it.each([
     ['true', true],
     ['false', false],

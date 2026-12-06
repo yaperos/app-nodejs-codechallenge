@@ -105,10 +105,22 @@ export class OutboxPublisher implements OnModuleDestroy {
   private async publishBatch(batch: OutboxEvent[]): Promise<void> {
     try {
       await this.publisher.publishBatch(batch);
-      await this.outbox.deleteMany(batch.map((event) => event.id));
     } catch (error) {
       this.logger.warn({
         message: 'Batch publish failed; the outbox relay will publish these events',
+        events: batch.length,
+        error: errorMessage(error),
+      });
+      return;
+    }
+
+    try {
+      await this.outbox.deleteMany(batch.map((event) => event.id));
+    } catch (error) {
+      this.logger.warn({
+        message:
+          'Batch published but not deleted from the outbox; the relay will publish it again ' +
+          '(consumers are idempotent)',
         events: batch.length,
         error: errorMessage(error),
       });

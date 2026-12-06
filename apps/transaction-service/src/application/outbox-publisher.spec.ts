@@ -104,12 +104,32 @@ describe('OutboxPublisher (micro-batches)', () => {
 
     expect(outbox.deleteMany).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ events: 1, error: 'broker not available' }),
+      expect.objectContaining({
+        message: expect.stringContaining('publish failed') as string,
+        events: 1,
+        error: 'broker not available',
+      }),
     );
 
     outboxPublisher.enqueue(event(2));
     await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
     expect(outbox.deleteMany).toHaveBeenCalledWith([2n]);
+  });
+
+  it('warns that the relay will publish again a batch that was published but not deleted', async () => {
+    const { outbox, warn, outboxPublisher } = setup();
+    outbox.deleteMany.mockRejectedValueOnce(new Error('lock timeout'));
+
+    outboxPublisher.enqueue(event(1));
+    await jest.advanceTimersByTimeAsync(PUBLISH_LINGER_MS);
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('published but not deleted') as string,
+        events: 1,
+        error: 'lock timeout',
+      }),
+    );
   });
 
   it('does not buffer more than the limit; the extra events stay in the outbox', async () => {

@@ -45,6 +45,12 @@ describe('validate (environment)', () => {
     expect(validate({ ...VALID_ENVIRONMENT, KAFKA_SSL: 'true' }).KAFKA_SSL).toBe(true);
   });
 
+  it('reads the log level, info by default, and rejects an unknown one', () => {
+    expect(validate(VALID_ENVIRONMENT).LOG_LEVEL).toBe('info');
+    expect(validate({ ...VALID_ENVIRONMENT, LOG_LEVEL: 'warn' }).LOG_LEVEL).toBe('warn');
+    expect(() => validate({ ...VALID_ENVIRONMENT, LOG_LEVEL: 'verbose' })).toThrow(/LOG_LEVEL/);
+  });
+
   it('requires the SASL credentials when a mechanism is set', () => {
     expect(() => validate({ ...VALID_ENVIRONMENT, KAFKA_SASL_MECHANISM: 'plain' })).toThrow(
       /KAFKA_SASL_USERNAME/,

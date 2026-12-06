@@ -1,18 +1,19 @@
 import 'reflect-metadata';
-import { ConsoleLogger, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import type { EnvironmentVariables } from './config/environment.js';
+import { SERVICE_NAME } from './config/service.js';
+import { JsonLogger } from './shared/json-logger.js';
 
-const app = await NestFactory.create(AppModule, {
-  logger: new ConsoleLogger({ json: true, colors: false }),
-});
+// Startup logs are buffered until the logger is configured from the validated environment.
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+app.useLogger(new JsonLogger(SERVICE_NAME, config.get('LOG_LEVEL', { infer: true })));
 app.enableShutdownHooks();
 
 // No public API: the HTTP server only exposes /health inside the Docker network.
-const port = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService).get('PORT', {
-  infer: true,
-});
+const port = config.get('PORT', { infer: true });
 await app.listen(port);
-new Logger('Bootstrap').log(`anti-fraud-service listening on port ${port}`);
+new Logger('Bootstrap').log(`${SERVICE_NAME} listening on port ${port}`);
