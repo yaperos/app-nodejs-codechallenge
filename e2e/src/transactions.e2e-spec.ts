@@ -56,7 +56,11 @@ describe('Transactions', () => {
       const response = await getTransaction(transactionExternalId);
 
       expect(response.errors).toBeUndefined();
-      expect(response.data!.transaction).toEqual(created.data!.createTransaction);
+      // The anti-fraud decision may already have been applied when the query runs.
+      expect(response.data!.transaction).toEqual({
+        ...created.data!.createTransaction,
+        transactionStatus: { name: expect.stringMatching(/^(pending|approved)$/) as string },
+      });
     });
 
     it('returns null for a transaction that does not exist', async () => {
