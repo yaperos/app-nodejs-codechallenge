@@ -18,6 +18,7 @@ const namingConvention = [
   },
   { selector: 'property', format: ['camelCase', 'snake_case', 'UPPER_CASE'] },
   { selector: 'property', modifiers: ['requiresQuotes'], format: null },
+  { selector: 'parameterProperty', format: ['camelCase', 'snake_case'] },
   { selector: 'typeLike', format: ['PascalCase'] },
   { selector: 'enumMember', format: ['UPPER_CASE'] },
   // PascalCase is allowed for decorator factories (NestJS convention).
