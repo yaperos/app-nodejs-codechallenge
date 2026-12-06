@@ -53,6 +53,9 @@ services:
   # Creates the topics and exits.
   kafka-init:
     image: apache/kafka:3.9.1
+    environment:
+      # Partitions of the main topics: the upper bound of parallel consumers.
+      KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-3}
     depends_on:
       kafka:
         condition: service_healthy
@@ -96,20 +99,51 @@ services:
         condition: service_healthy
     restart: 'no'
 
+  # Load balancer: http://localhost:3000 spreads the requests over every transaction-service
+  # replica (`docker compose up -d --scale transaction-service=3`). It discovers the replicas
+  # through the Docker socket (read-only) and only routes to the ones that are ready.
+  traefik:
+    image: traefik:v3.8.0
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:3000
+      - --ping=true
+    ports:
+      - '3000:3000'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ['CMD', 'traefik', 'healthcheck', '--ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # No published port: it is reached through traefik, so it can be scaled.
   transaction-service:
     build:
       context: .
       dockerfile: apps/transaction-service/Dockerfile
       target: runtime
-    ports:
-      - '3000:3000'
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+      DATABASE_POOL_SIZE: 10
       KAFKA_BROKERS: kafka:29092
       KAFKA_CLIENT_ID: transaction-service
       KAFKA_GROUP_ID: transaction-service
+      KAFKA_PARTITIONS_CONCURRENCY: ${KAFKA_TOPIC_PARTITIONS:-3}
       REDIS_URL: redis://redis:6379
+      # Local only: makes the API explorable at http://localhost:3000/graphql (off by default).
+      GRAPHQL_PLAYGROUND_ENABLED: 'true'
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.transactions.entrypoints=web
+      - traefik.http.routers.transactions.rule=PathPrefix(`/`)
+      - traefik.http.services.transactions.loadbalancer.server.port=3000
+      # Readiness: a replica that is not ready stops receiving traffic until it recovers.
+      - traefik.http.services.transactions.loadbalancer.healthcheck.path=/health/ready
+      - traefik.http.services.transactions.loadbalancer.healthcheck.interval=5s
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,7 +156,8 @@ services:
       transaction-migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health > /dev/null || exit 1']
+      # Readiness, not the full report: with Kafka down the service keeps accepting transactions.
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health/ready > /dev/null || exit 1']
       interval: 5s
       timeout: 3s
       retries: 12
@@ -138,9 +173,11 @@ services:
     environment:
       PORT: 3001
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+      DATABASE_POOL_SIZE: 10
       KAFKA_BROKERS: kafka:29092
       KAFKA_CLIENT_ID: anti-fraud-service
       KAFKA_GROUP_ID: anti-fraud-service
+      KAFKA_PARTITIONS_CONCURRENCY: ${KAFKA_TOPIC_PARTITIONS:-3}
     depends_on:
       postgres:
         condition: service_healthy
@@ -151,7 +188,8 @@ services:
       anti-fraud-migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/health > /dev/null || exit 1']
+      # Liveness: it receives no traffic, so readiness would only matter to a rollout.
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/health/live > /dev/null || exit 1']
       interval: 5s
       timeout: 3s
       retries: 12
@@ -164,9 +202,12 @@ services:
       context: .
       dockerfile: e2e/Dockerfile
     environment:
-      TRANSACTION_SERVICE_URL: http://transaction-service:3000
+      # Through the load balancer, as a client would.
+      TRANSACTION_SERVICE_URL: http://traefik:3000
       ANTI_FRAUD_SERVICE_URL: http://anti-fraud-service:3001
     depends_on:
+      traefik:
+        condition: service_healthy
       transaction-service:
         condition: service_healthy
       anti-fraud-service:
@@ -175,19 +216,26 @@ services:
   # Stress tests, only started on demand: `npm run test:stress`.
   # Parameters can be overridden, e.g.:
   #   docker compose --profile stress run --rm --build -e STRESS_TRANSACTIONS=500 stress-tests
+  # To measure scaled services, scale them first and add --no-deps: without it, `run` resets
+  # every dependency to a single replica.
+  #   docker compose up -d --scale transaction-service=3
+  #   docker compose --profile stress run --rm --build --no-deps stress-tests
   stress-tests:
     profiles: [stress]
     build:
       context: .
       dockerfile: stress/Dockerfile
     environment:
-      TRANSACTION_SERVICE_URL: http://transaction-service:3000
+      # Through the load balancer, as a client would.
+      TRANSACTION_SERVICE_URL: http://traefik:3000
       # Read-only checks of the results.
       TRANSACTIONS_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
       ANTI_FRAUD_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
       KAFKA_BROKERS: kafka:29092
       REDIS_URL: redis://redis:6379
     depends_on:
+      traefik:
+        condition: service_healthy
       transaction-service:
         condition: service_healthy
       anti-fraud-service:
