@@ -1,11 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import type { ConfigService } from '@nestjs/config';
 import { KafkaContainer, type StartedKafkaContainer } from '@testcontainers/kafka';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { TOPICS } from '@yape-transactions/event-contracts';
 import { Kafka, logLevel } from 'kafkajs';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
-import type { EnvironmentVariables } from '../config/environment.js';
 
 export const POSTGRES_IMAGE = 'postgres:17-alpine';
 /** Confluent Platform 7.9 ships Apache Kafka 3.9, the same line used in docker-compose. */
@@ -71,15 +69,6 @@ export async function startRedis(): Promise<RedisFixture> {
   };
 }
 
-/** Minimal ConfigService for building adapters outside the Nest container. */
-export function fakeConfig(
-  values: Partial<EnvironmentVariables>,
-): ConfigService<EnvironmentVariables, true> {
-  return {
-    get: (key: keyof EnvironmentVariables) => values[key],
-  } as unknown as ConfigService<EnvironmentVariables, true>;
-}
-
 export interface ReceivedMessage {
   key: string | null;
   value: string | null;
@@ -121,3 +110,5 @@ export async function consumeMessages(
   await consumer.disconnect();
   return received;
 }
+
+export { fakeConfig } from './config.js';

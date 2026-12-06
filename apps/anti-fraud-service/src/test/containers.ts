@@ -1,7 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import type { ConfigService } from '@nestjs/config';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import type { EnvironmentVariables } from '../config/environment.js';
 
 export const POSTGRES_IMAGE = 'postgres:17-alpine';
 
@@ -22,11 +20,4 @@ export async function startPostgres(): Promise<PostgresFixture> {
   return { container, databaseUrl };
 }
 
-/** Minimal ConfigService for building adapters outside the Nest container. */
-export function fakeConfig(
-  values: Partial<EnvironmentVariables>,
-): ConfigService<EnvironmentVariables, true> {
-  return {
-    get: (key: keyof EnvironmentVariables) => values[key],
-  } as unknown as ConfigService<EnvironmentVariables, true>;
-}
+export { fakeConfig } from './config.js';
