@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Topic } from '@yape-transactions/event-contracts';
-import { Kafka, type Consumer } from 'kafkajs';
+import { Kafka, type Consumer, type ConsumerCrashEvent } from 'kafkajs';
 import type { EnvironmentVariables } from '../../config/environment.js';
 import { errorMessage } from '../../shared/error-message.js';
 import { isDeterministicError } from '../prisma/deterministic-error.js';
@@ -13,15 +13,27 @@ import { MessageProcessor, type MessageHandler } from './message-processor.js';
 /** Wait between attempts to start the consumer while Kafka is unavailable. */
 const CONSUMER_START_RETRY_DELAY_MS = 5_000;
 
+interface Subscription {
+  topic: Topic;
+  handler: MessageHandler;
+}
+
 /**
  * Consumes one topic with the service's consumer group. The offset of a message is committed
  * only after it is processed (see MessageProcessor for the error policy), so a crash means
  * the message is delivered again (handlers are idempotent).
+ *
+ * kafkajs restarts the consumer by itself after retriable errors. When it gives up (a crash
+ * with `restart: false`), the process would stay alive and healthy without consuming, so the
+ * subscriber replaces the consumer with a new one and subscribes again.
  */
 @Injectable()
 export class KafkaSubscriber implements OnModuleDestroy {
   private readonly logger = new Logger(KafkaSubscriber.name);
-  private readonly consumer: Consumer;
+  private readonly kafka: Kafka;
+  private readonly groupId: string;
+  private consumer: Consumer;
+  private subscription?: Subscription;
   private readonly processor: MessageProcessor;
   /**
    * Partitions processed in parallel by this instance (KAFKA_PARTITIONS_CONCURRENCY). Messages of
@@ -39,19 +51,21 @@ export class KafkaSubscriber implements OnModuleDestroy {
   ) {
     this.processor = new MessageProcessor(deadLetters, isDeterministicError);
     this.partitionsConcurrency = config.get('KAFKA_PARTITIONS_CONCURRENCY', { infer: true });
-    this.consumer = kafka.consumer({ groupId: config.get('KAFKA_GROUP_ID', { infer: true }) });
-    this.consumer.on(this.consumer.events.CRASH, (event) => {
-      this.logger.error({
-        message: 'Kafka consumer crashed',
-        error: event.payload.error.message,
-        willRestart: event.payload.restart,
-      });
-    });
+    this.kafka = kafka;
+    this.groupId = config.get('KAFKA_GROUP_ID', { infer: true });
+    this.consumer = this.createConsumer();
   }
 
-  /** Starts consuming in the background: the service does not wait for Kafka to be available. */
+  /**
+   * Starts consuming in the background: the service does not wait for Kafka to be available.
+   * One topic per subscriber.
+   */
   subscribe(topic: Topic, handler: MessageHandler): void {
-    void this.start(topic, handler);
+    if (this.subscription) {
+      throw new Error(`Already subscribed to ${this.subscription.topic}`);
+    }
+    this.subscription = { topic, handler };
+    void this.start(this.subscription);
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -59,7 +73,41 @@ export class KafkaSubscriber implements OnModuleDestroy {
     await this.consumer.disconnect();
   }
 
-  private async start(topic: Topic, handler: MessageHandler): Promise<void> {
+  private createConsumer(): Consumer {
+    const consumer = this.kafka.consumer({ groupId: this.groupId });
+    consumer.on(consumer.events.CRASH, (event) => this.onCrash(consumer, event));
+    return consumer;
+  }
+
+  private onCrash(consumer: Consumer, event: ConsumerCrashEvent): void {
+    const { error, restart } = event.payload;
+    this.logger.error({
+      message: 'Kafka consumer crashed',
+      error: error.message,
+      willRestart: restart,
+    });
+    if (restart || this.stopping || consumer !== this.consumer || !this.subscription) {
+      return;
+    }
+    void this.replaceConsumer(consumer, this.subscription);
+  }
+
+  private async replaceConsumer(crashed: Consumer, subscription: Subscription): Promise<void> {
+    this.logger.warn({
+      message: 'Replacing the crashed Kafka consumer',
+      topic: subscription.topic,
+    });
+    await crashed.disconnect().catch((error: unknown) => {
+      this.logger.warn({
+        message: 'Could not disconnect the crashed consumer',
+        error: errorMessage(error),
+      });
+    });
+    this.consumer = this.createConsumer();
+    await this.start(subscription);
+  }
+
+  private async start({ topic, handler }: Subscription): Promise<void> {
     while (!this.stopping) {
       try {
         await this.consumer.connect();
