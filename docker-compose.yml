@@ -172,5 +172,38 @@ services:
       anti-fraud-service:
         condition: service_healthy
 
+  # Integration tests, only started on demand: `npm run test:integration`.
+  # They use Testcontainers through the host's Docker socket to start their own Postgres,
+  # Kafka and Redis (independent of the services above), so only Docker is needed.
+  transaction-integration-tests:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: build
+    working_dir: /app
+    command: ['npm', 'run', 'test:integration', '--workspace', 'apps/transaction-service']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      &testcontainers-environment # Containers started by Testcontainers publish their ports on the host.
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  anti-fraud-integration-tests:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: build
+    working_dir: /app
+    command: ['npm', 'run', 'test:integration', '--workspace', 'apps/anti-fraud-service']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment: *testcontainers-environment
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
 volumes:
   postgres-data:

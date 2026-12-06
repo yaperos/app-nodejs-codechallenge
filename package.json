@@ -20,6 +20,7 @@
     "format:check": "prettier --check \"**/*.{ts,mjs,json,yml,yaml}\"",
     "test": "npm run test --workspace apps/transaction-service --workspace apps/anti-fraud-service",
     "test:docker": "docker build --progress=plain --target test -f apps/transaction-service/Dockerfile . && docker build --progress=plain --target test -f apps/anti-fraud-service/Dockerfile .",
+    "test:integration": "docker compose --profile integration run --rm --build transaction-integration-tests && docker compose --profile integration run --rm --build anti-fraud-integration-tests",
     "test:e2e": "docker compose --profile test run --rm --build e2e-tests"
   },
   "devDependencies": {

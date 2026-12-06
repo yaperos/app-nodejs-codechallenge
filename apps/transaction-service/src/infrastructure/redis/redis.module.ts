@@ -10,10 +10,10 @@ export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
  * to the database. By default ioredis queues commands while disconnected and retries them,
  * which would make requests hang instead.
  */
-const REDIS_COMMAND_TIMEOUT_MS = 100;
+export const REDIS_COMMAND_TIMEOUT_MS = 100;
 const REDIS_MAX_RETRIES_PER_REQUEST = 1;
 
-function createRedisClient(url: string): Redis {
+export function createRedisClient(url: string): Redis {
   const logger = new Logger('Redis');
   const client = new Redis(url, {
     enableOfflineQueue: false,

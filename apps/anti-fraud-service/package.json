@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
     "prisma:generate": "prisma generate",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "test:integration": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.integration.config.mjs --runInBand"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
@@ -29,6 +30,9 @@
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",
-    "prisma": "7.10.1"
+    "@testcontainers/kafka": "12.2.2",
+    "@testcontainers/postgresql": "12.2.2",
+    "prisma": "7.10.1",
+    "testcontainers": "12.2.2"
   }
 }
