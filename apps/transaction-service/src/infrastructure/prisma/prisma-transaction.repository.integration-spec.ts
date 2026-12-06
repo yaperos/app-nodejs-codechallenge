@@ -123,4 +123,15 @@ describe('PrismaTransactionRepository (Postgres)', () => {
           ${crypto.randomUUID()}::uuid, 1, 0)`,
     ).rejects.toThrow(/transactions_value_positive_check/);
   });
+
+  it('rejects a transfer between the same account through the CHECK constraint', async () => {
+    const account = crypto.randomUUID();
+
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO transactions (transaction_external_id, account_external_id_debit,
+          account_external_id_credit, transaction_type_id, value)
+        VALUES (${crypto.randomUUID()}::uuid, ${account}::uuid, ${account}::uuid, 1, 10)`,
+    ).rejects.toThrow(/transactions_distinct_accounts_check/);
+  });
 });

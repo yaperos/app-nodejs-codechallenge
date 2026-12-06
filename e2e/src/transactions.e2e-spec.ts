@@ -46,6 +46,17 @@ describe('Transactions', () => {
       expect(response.data).toBeNull();
       expect(response.errors?.[0]?.extensions?.code).toBe(BAD_USER_INPUT);
     });
+
+    it('rejects a transfer between the same account with BAD_USER_INPUT', async () => {
+      const account = crypto.randomUUID();
+
+      const response = await createTransaction(
+        validInput({ accountExternalIdDebit: account, accountExternalIdCredit: account }),
+      );
+
+      expect(response.data).toBeNull();
+      expect(response.errors?.[0]?.extensions?.code).toBe(BAD_USER_INPUT);
+    });
   });
 
   describe('transaction', () => {

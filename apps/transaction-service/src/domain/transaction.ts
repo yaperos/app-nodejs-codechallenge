@@ -1,7 +1,7 @@
 import type { TransactionCreatedEvent } from '@yape-transactions/event-contracts';
 import { Decimal } from 'decimal.js';
 import { v7 as uuidv7 } from 'uuid';
-import { InvalidTransactionValueError } from './transaction.errors.js';
+import { InvalidTransactionValueError, SameAccountTransferError } from './transaction.errors.js';
 import { TRANSACTION_STATUS_ID, type TransactionStatusId } from './transaction-status.js';
 
 /** Money is stored as NUMERIC(14,2): up to 12 integer digits and 2 decimals. */
@@ -47,6 +47,9 @@ export class Transaction {
    */
   static create(data: NewTransaction): Transaction {
     assertValidValue(data.value);
+    if (data.accountExternalIdDebit === data.accountExternalIdCredit) {
+      throw new SameAccountTransferError();
+    }
 
     return new Transaction({
       ...data,

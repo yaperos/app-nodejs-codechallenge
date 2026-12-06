@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { Transaction, type NewTransaction } from './transaction.js';
-import { InvalidTransactionValueError } from './transaction.errors.js';
+import { InvalidTransactionValueError, SameAccountTransferError } from './transaction.errors.js';
 import { TRANSACTION_STATUS_ID } from './transaction-status.js';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -43,6 +43,14 @@ describe('Transaction', () => {
       ['a value above the maximum', '1000000000000'],
     ])('rejects %s', (_case, value) => {
       expect(() => Transaction.create(newTransaction(value))).toThrow(InvalidTransactionValueError);
+    });
+
+    it('rejects a transfer whose debit and credit accounts are the same', () => {
+      const data = newTransaction('120');
+
+      expect(() =>
+        Transaction.create({ ...data, accountExternalIdCredit: data.accountExternalIdDebit }),
+      ).toThrow(SameAccountTransferError);
     });
   });
 
