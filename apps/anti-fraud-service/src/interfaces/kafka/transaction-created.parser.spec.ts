@@ -23,6 +23,11 @@ describe('parseTransactionCreatedEvent', () => {
     ['a numeric value', JSON.stringify({ ...VALID_EVENT, value: 1000.01 })],
     ['a value with 3 decimals', JSON.stringify({ ...VALID_EVENT, value: '1.135' })],
     ['a negative value', JSON.stringify({ ...VALID_EVENT, value: '-5' })],
+    ['a zero value', JSON.stringify({ ...VALID_EVENT, value: '0' })],
+    ['a zero value with decimals', JSON.stringify({ ...VALID_EVENT, value: '0.00' })],
+    ['a value that is not a number', JSON.stringify({ ...VALID_EVENT, value: 'abc' })],
+    ['an infinite value', JSON.stringify({ ...VALID_EVENT, value: 'Infinity' })],
+    ['a value in exponent notation', JSON.stringify({ ...VALID_EVENT, value: '1e3' })],
     ['a non-integer type', JSON.stringify({ ...VALID_EVENT, transactionTypeId: 1.5 })],
     ['a missing date', JSON.stringify({ ...VALID_EVENT, createdAt: undefined })],
   ])('rejects %s with InvalidEventError', (_case, raw) => {
