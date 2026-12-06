@@ -71,5 +71,106 @@ services:
       timeout: 3s
       retries: 10
 
+  # Migrations run once, before any replica of the service starts.
+  transaction-migrate:
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  anti-fraud-migrate:
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  transaction-service:
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: runtime
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: transaction-service
+      KAFKA_GROUP_ID: transaction-service
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      transaction-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health > /dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # No published port: it can be scaled (`--scale anti-fraud-service=3`) and its /health
+  # is only reachable inside the Docker network.
+  anti-fraud-service:
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: runtime
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: anti-fraud-service
+      KAFKA_GROUP_ID: anti-fraud-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      anti-fraud-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/health > /dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # Only started on demand: `npm run test:e2e`.
+  e2e-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: e2e/Dockerfile
+    environment:
+      TRANSACTION_SERVICE_URL: http://transaction-service:3000
+      ANTI_FRAUD_SERVICE_URL: http://anti-fraud-service:3001
+    depends_on:
+      transaction-service:
+        condition: service_healthy
+      anti-fraud-service:
+        condition: service_healthy
+
 volumes:
   postgres-data:
