@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { TOPICS } from '@yape-transactions/event-contracts';
 import type { EventPublisher } from '../domain/ports/event-publisher.js';
 import type { OutboxEvent, OutboxRepository } from '../domain/ports/outbox.repository.js';
+import { createdEventPayload } from '../test/events.js';
 import {
   MAX_BUFFERED_EVENTS,
   OutboxPublisher,
@@ -16,7 +17,7 @@ function event(id: number): OutboxEvent {
     id: BigInt(id),
     topic: TOPICS.TRANSACTION_CREATED,
     key: `transaction-${id}`,
-    payload: { value: '120.00' },
+    payload: createdEventPayload(),
   };
 }
 

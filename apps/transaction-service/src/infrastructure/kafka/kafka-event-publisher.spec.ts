@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { TOPICS } from '@yape-transactions/event-contracts';
 import type { Kafka, Producer } from 'kafkajs';
+import { createdEventPayload } from '../../test/events.js';
 import { KafkaEventPublisher } from './kafka-event-publisher.js';
 
 function setup() {
@@ -18,21 +19,26 @@ describe('KafkaEventPublisher', () => {
   it('publishes a message keyed by transaction id, waiting for all replicas', async () => {
     const { producer, publisher } = setup();
 
-    await publisher.publish({ topic: TOPICS.TRANSACTION_CREATED, key: 'id-1', payload: { a: 1 } });
+    const payload = createdEventPayload();
+
+    await publisher.publish({ topic: TOPICS.TRANSACTION_CREATED, key: 'id-1', payload });
 
     expect(producer.send).toHaveBeenCalledWith({
       topic: TOPICS.TRANSACTION_CREATED,
       acks: -1,
-      messages: [{ key: 'id-1', value: '{"a":1}' }],
+      messages: [{ key: 'id-1', value: JSON.stringify(payload) }],
     });
   });
 
   it('publishes a batch in a single request, grouping the messages by topic', async () => {
     const { producer, publisher } = setup();
 
+    const first = createdEventPayload({ value: '1.00' });
+    const second = createdEventPayload({ value: '2.00' });
+
     await publisher.publishBatch([
-      { topic: TOPICS.TRANSACTION_CREATED, key: 'id-1', payload: { n: 1 } },
-      { topic: TOPICS.TRANSACTION_CREATED, key: 'id-2', payload: { n: 2 } },
+      { topic: TOPICS.TRANSACTION_CREATED, key: 'id-1', payload: first },
+      { topic: TOPICS.TRANSACTION_CREATED, key: 'id-2', payload: second },
     ]);
 
     expect(producer.sendBatch).toHaveBeenCalledTimes(1);
@@ -42,8 +48,8 @@ describe('KafkaEventPublisher', () => {
         {
           topic: TOPICS.TRANSACTION_CREATED,
           messages: [
-            { key: 'id-1', value: '{"n":1}' },
-            { key: 'id-2', value: '{"n":2}' },
+            { key: 'id-1', value: JSON.stringify(first) },
+            { key: 'id-2', value: JSON.stringify(second) },
           ],
         },
       ],

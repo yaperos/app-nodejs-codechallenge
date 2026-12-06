@@ -9,6 +9,7 @@ import {
   startKafka,
   type KafkaFixture,
 } from '../../test/containers.js';
+import { createdEventPayload } from '../../test/events.js';
 import { DeadLetterPublisher } from './dead-letter.publisher.js';
 import { KafkaEventPublisher } from './kafka-event-publisher.js';
 import { KafkaSubscriber } from './kafka-subscriber.js';
@@ -47,18 +48,15 @@ describe('Kafka adapters (Kafka)', () => {
 
   it('publishes an event keyed by transaction id', async () => {
     const key = crypto.randomUUID();
+    const payload = createdEventPayload({ transactionExternalId: key });
 
-    await publisher.publish({
-      topic: TOPICS.TRANSACTION_CREATED,
-      key,
-      payload: { transactionExternalId: key, value: '120.00' },
-    });
+    await publisher.publish({ topic: TOPICS.TRANSACTION_CREATED, key, payload });
 
     const messages = await consumeMessages(kafka.kafka, TOPICS.TRANSACTION_CREATED, 1);
     expect(messages).toContainEqual(
       expect.objectContaining({
         key,
-        value: JSON.stringify({ transactionExternalId: key, value: '120.00' }),
+        value: JSON.stringify(payload),
       }),
     );
   });

@@ -6,13 +6,13 @@ export type FraudDecision = 'approved' | 'rejected';
 
 /**
  * Published by anti-fraud-service after evaluating a transaction.
- * Consumed by transaction-service.
+ * Consumed by transaction-service. A type (not an interface) so it is plain JSON data.
  */
-export interface TransactionEvaluatedEvent {
+export type TransactionEvaluatedEvent = {
   /** UUIDv7 */
   transactionExternalId: string;
   decision: FraudDecision;
   rulesVersion: string;
   /** ISO 8601 */
   decidedAt: string;
-}
+};

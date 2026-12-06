@@ -5,9 +5,9 @@ export const OUTBOX_REPOSITORY = Symbol('OUTBOX_REPOSITORY');
 export type OutboxEventId = bigint;
 
 /** An event stored in the outbox, waiting to be published. */
-export interface OutboxEvent extends EventMessage {
+export type OutboxEvent = EventMessage & {
   id: OutboxEventId;
-}
+};
 
 export interface PendingBatchOptions {
   /** Only events older than this are taken, so the relay does not race the immediate publish. */

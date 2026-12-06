@@ -1,4 +1,4 @@
-import { TOPICS, type Topic } from '@yape-transactions/event-contracts';
+import { TOPICS } from '@yape-transactions/event-contracts';
 import { Decimal } from 'decimal.js';
 import type { EventMessage } from '../../domain/ports/event-publisher.js';
 import { IdempotencyKeyTakenError } from '../../domain/ports/transaction.repository.js';
@@ -17,12 +17,12 @@ function newTransaction(value = '120'): Transaction {
   });
 }
 
-function createdEvent(transaction: Transaction, topic: Topic = TOPICS.TRANSACTION_CREATED) {
+function createdEvent(transaction: Transaction): EventMessage {
   return {
-    topic,
+    topic: TOPICS.TRANSACTION_CREATED,
     key: transaction.transactionExternalId,
     payload: transaction.toCreatedEvent(),
-  } satisfies EventMessage;
+  };
 }
 
 describe('PrismaTransactionRepository (Postgres)', () => {
@@ -74,12 +74,10 @@ describe('PrismaTransactionRepository (Postgres)', () => {
 
   it('stores neither row when the outbox insert fails (single database transaction)', async () => {
     const transaction = newTransaction();
-    // Longer than the VARCHAR(100) column: the second INSERT fails.
-    const invalidTopic = 'x'.repeat(101) as Topic;
+    // A key longer than the VARCHAR(100) column: the second INSERT fails.
+    const event = { ...createdEvent(transaction), key: 'x'.repeat(101) };
 
-    await expect(
-      repository.saveWithOutboxEvent(transaction, createdEvent(transaction, invalidTopic)),
-    ).rejects.toThrow();
+    await expect(repository.saveWithOutboxEvent(transaction, event)).rejects.toThrow();
 
     await expect(repository.findView(transaction.transactionExternalId)).resolves.toBeNull();
   });

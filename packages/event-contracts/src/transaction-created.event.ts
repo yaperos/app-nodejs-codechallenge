@@ -2,7 +2,7 @@
  * Published by transaction-service (through the outbox) when a transaction is created
  * with `pending` status. Consumed by anti-fraud-service.
  */
-export interface TransactionCreatedEvent {
+export type TransactionCreatedEvent = {
   /** UUIDv7 */
   transactionExternalId: string;
   /** UUID */
@@ -14,4 +14,4 @@ export interface TransactionCreatedEvent {
   value: string;
   /** ISO 8601 */
   createdAt: string;
-}
+};

@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import type { EventPublisher } from '../domain/ports/event-publisher.js';
 import type { OutboxRepository } from '../domain/ports/outbox.repository.js';
+import { createdEventPayload } from '../test/events.js';
 import {
   OutboxRelay,
   RELAY_BATCH_SIZE,
@@ -46,7 +47,9 @@ describe('OutboxRelay', () => {
     });
 
     it('publishes each locked batch through the event publisher', async () => {
-      const events = [{ id: 1n, topic: 'transaction.created' as const, key: 'k', payload: {} }];
+      const events = [
+        { id: 1n, topic: 'transaction.created' as const, key: 'k', payload: createdEventPayload() },
+      ];
       const { publisher, relay } = setup(async (_options, publish) => {
         await publish(events);
         return events.length;

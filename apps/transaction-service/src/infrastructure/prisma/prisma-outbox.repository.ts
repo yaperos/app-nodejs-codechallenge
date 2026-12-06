@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { Topic } from '@yape-transactions/event-contracts';
 import type {
   OutboxEvent,
   OutboxEventId,
@@ -51,14 +50,7 @@ export class PrismaOutboxRepository implements OutboxRepository {
           return 0;
         }
 
-        await publish(
-          rows.map((row) => ({
-            id: row.id,
-            topic: row.topic as Topic,
-            key: row.eventKey,
-            payload: row.payload,
-          })),
-        );
+        await publish(rows.map(toOutboxEvent));
         await tx.outboxEvent.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
 
         return rows.length;
@@ -66,4 +58,13 @@ export class PrismaOutboxRepository implements OutboxRepository {
       { timeout: RELAY_TRANSACTION_TIMEOUT_MS },
     );
   }
+}
+
+/**
+ * The only place where a stored row becomes a typed event. The cast is safe because this
+ * service wrote the row itself, from a typed EventMessage, in the same database transaction as
+ * the transaction it describes.
+ */
+function toOutboxEvent(row: OutboxRow): OutboxEvent {
+  return { id: row.id, topic: row.topic, key: row.eventKey, payload: row.payload } as OutboxEvent;
 }
