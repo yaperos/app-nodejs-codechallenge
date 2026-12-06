@@ -172,6 +172,27 @@ services:
       anti-fraud-service:
         condition: service_healthy
 
+  # Stress tests, only started on demand: `npm run test:stress`.
+  # Parameters can be overridden, e.g.:
+  #   docker compose --profile stress run --rm --build -e STRESS_TRANSACTIONS=500 stress-tests
+  stress-tests:
+    profiles: [stress]
+    build:
+      context: .
+      dockerfile: stress/Dockerfile
+    environment:
+      TRANSACTION_SERVICE_URL: http://transaction-service:3000
+      # Read-only checks of the results.
+      TRANSACTIONS_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+      ANTI_FRAUD_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+      KAFKA_BROKERS: kafka:29092
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      transaction-service:
+        condition: service_healthy
+      anti-fraud-service:
+        condition: service_healthy
+
   # Integration tests, only started on demand: `npm run test:integration`.
   # They use Testcontainers through the host's Docker socket to start their own Postgres,
   # Kafka and Redis (independent of the services above), so only Docker is needed.

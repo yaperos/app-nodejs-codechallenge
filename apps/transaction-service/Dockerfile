@@ -15,6 +15,7 @@ COPY packages/event-contracts/package.json packages/event-contracts/
 COPY apps/transaction-service/package.json apps/transaction-service/
 COPY apps/anti-fraud-service/package.json apps/anti-fraud-service/
 COPY e2e/package.json e2e/
+COPY stress/package.json stress/
 RUN npm ci --workspace apps/transaction-service --include-workspace-root --no-audit --no-fund
 
 FROM deps AS build
@@ -43,6 +44,7 @@ COPY packages/event-contracts/package.json packages/event-contracts/
 COPY apps/transaction-service/package.json apps/transaction-service/
 COPY apps/anti-fraud-service/package.json apps/anti-fraud-service/
 COPY e2e/package.json e2e/
+COPY stress/package.json stress/
 RUN npm ci --omit=dev --workspace apps/transaction-service --include-workspace-root --no-audit --no-fund \
   && npm cache clean --force
 COPY --from=build /app/packages/event-contracts/dist packages/event-contracts/dist

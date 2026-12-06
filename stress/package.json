@@ -1,0 +1,21 @@
+{
+  "name": "@yape-transactions/stress",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stress tests: create many transactions, time the whole flow and verify every result.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/run.js"
+  },
+  "dependencies": {
+    "@yape-transactions/event-contracts": "1.0.0",
+    "ioredis": "6.1.1",
+    "kafkajs": "2.2.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}
