@@ -4,6 +4,12 @@ import type { IncomingHttpHeaders } from 'node:http';
 export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
 /** Size of the `idempotency_key` column. */
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
+/**
+ * Letters, digits and `.`, `_`, `:`, `-` (a UUID, a ULID or `order-123:retry` fit). Rejects
+ * spaces and commas, which is also how a repeated header shows up: Node joins its values with
+ * ", " into a single string.
+ */
+const IDEMPOTENCY_KEY_PATTERN = new RegExp(`^[A-Za-z0-9._:-]{1,${MAX_IDEMPOTENCY_KEY_LENGTH}}$`);
 
 export interface RequestWithHeaders {
   headers: IncomingHttpHeaders;
@@ -16,13 +22,10 @@ export function readIdempotencyKey(request: RequestWithHeaders): string | undefi
     return undefined;
   }
 
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > MAX_IDEMPOTENCY_KEY_LENGTH
-  ) {
+  if (typeof value !== 'string' || !IDEMPOTENCY_KEY_PATTERN.test(value)) {
     throw new BadRequestException(
-      `Idempotency-Key must be a single value of 1 to ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+      `Idempotency-Key must be a single value of 1 to ${MAX_IDEMPOTENCY_KEY_LENGTH} letters, ` +
+        'digits or . _ : - characters',
     );
   }
 
