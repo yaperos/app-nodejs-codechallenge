@@ -36,23 +36,10 @@ describe('Transactions', () => {
 
     it.each([
       ['a malformed account id', { accountExternalIdDebit: 'not-a-uuid' }],
-      ['a zero value', { value: 0 }],
-      ['a negative value', { value: -10 }],
       ['more than 2 decimals', { value: 1.135 }],
       ['an unknown transaction type', { tranferTypeId: 99 }],
     ])('rejects %s with BAD_USER_INPUT', async (_case, overrides) => {
       const response = await createTransaction(validInput(overrides));
-
-      expect(response.data).toBeNull();
-      expect(response.errors?.[0]?.extensions?.code).toBe(BAD_USER_INPUT);
-    });
-
-    it('rejects a transfer between the same account with BAD_USER_INPUT', async () => {
-      const account = crypto.randomUUID();
-
-      const response = await createTransaction(
-        validInput({ accountExternalIdDebit: account, accountExternalIdCredit: account }),
-      );
 
       expect(response.data).toBeNull();
       expect(response.errors?.[0]?.extensions?.code).toBe(BAD_USER_INPUT);

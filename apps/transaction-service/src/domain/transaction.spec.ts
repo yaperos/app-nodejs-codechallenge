@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { Transaction, type NewTransaction } from './transaction.js';
-import { InvalidTransactionValueError, SameAccountTransferError } from './transaction.errors.js';
+import { InvalidTransactionValueError } from './transaction.errors.js';
 import { TRANSACTION_STATUS_ID } from './transaction-status.js';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -32,25 +32,20 @@ describe('Transaction', () => {
       expect(first.transactionExternalId).not.toBe(second.transactionExternalId);
     });
 
-    it.each(['0.01', '1000', '1000.01', '999999999999.99'])('accepts %s', (value) => {
-      expect(() => Transaction.create(newTransaction(value))).not.toThrow();
-    });
+    // Business rules (e.g. a positive value) are validated by the originating system.
+    it.each(['0', '-5', '0.01', '1000', '1000.01', '999999999999.99', '-999999999999.99'])(
+      'accepts %s',
+      (value) => {
+        expect(() => Transaction.create(newTransaction(value))).not.toThrow();
+      },
+    );
 
     it.each([
-      ['zero', '0'],
-      ['a negative value', '-5'],
       ['more than 2 decimals', '1.135'],
-      ['a value above the maximum', '1000000000000'],
-    ])('rejects %s', (_case, value) => {
+      ['a value above the storage range', '1000000000000'],
+      ['a value below the storage range', '-1000000000000'],
+    ])('rejects %s, which does not fit NUMERIC(14,2)', (_case, value) => {
       expect(() => Transaction.create(newTransaction(value))).toThrow(InvalidTransactionValueError);
-    });
-
-    it('rejects a transfer whose debit and credit accounts are the same', () => {
-      const data = newTransaction('120');
-
-      expect(() =>
-        Transaction.create({ ...data, accountExternalIdCredit: data.accountExternalIdDebit }),
-      ).toThrow(SameAccountTransferError);
     });
   });
 

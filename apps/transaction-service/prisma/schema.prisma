@@ -3,8 +3,6 @@
 // with @map, so Prisma translates the names and the code never sees snake_case.
 //
 // Not expressible here, added by hand to the migration SQL:
-// - CHECK (value > 0) on transactions
-// - CHECK (account_external_id_debit <> account_external_id_credit) on transactions
 // - Catalog rows (transaction statuses and types)
 
 generator client {

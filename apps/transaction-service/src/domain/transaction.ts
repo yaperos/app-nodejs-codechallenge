@@ -1,10 +1,14 @@
 import type { TransactionCreatedEvent } from '@yape-transactions/event-contracts';
 import { Decimal } from 'decimal.js';
 import { v7 as uuidv7 } from 'uuid';
-import { InvalidTransactionValueError, SameAccountTransferError } from './transaction.errors.js';
+import { InvalidTransactionValueError } from './transaction.errors.js';
 import { TRANSACTION_STATUS_ID, type TransactionStatusId } from './transaction-status.js';
 
-/** Money is stored as NUMERIC(14,2): up to 12 integer digits and 2 decimals. */
+/**
+ * Money is stored as NUMERIC(14,2): up to 12 integer digits and 2 decimals. Business rules on
+ * the input (e.g. a positive value, different accounts) are the originating system's job; the
+ * transaction only checks that the value fits its storage.
+ */
 export const TRANSACTION_VALUE_DECIMALS = 2;
 export const MAX_TRANSACTION_VALUE = new Decimal('999999999999.99');
 
@@ -46,10 +50,7 @@ export class Transaction {
    * and known before persisting (the outbox event and the logs use it).
    */
   static create(data: NewTransaction): Transaction {
-    assertValidValue(data.value);
-    if (data.accountExternalIdDebit === data.accountExternalIdCredit) {
-      throw new SameAccountTransferError();
-    }
+    assertValueFitsStorage(data.value);
 
     return new Transaction({
       ...data,
@@ -71,18 +72,18 @@ export class Transaction {
   }
 }
 
-function assertValidValue(value: Decimal): void {
-  if (!value.isFinite() || value.lte(0)) {
-    throw new InvalidTransactionValueError('Transaction value must be greater than 0');
+function assertValueFitsStorage(value: Decimal): void {
+  if (!value.isFinite()) {
+    throw new InvalidTransactionValueError('Transaction value must be a finite number');
   }
   if (value.decimalPlaces() > TRANSACTION_VALUE_DECIMALS) {
     throw new InvalidTransactionValueError(
       `Transaction value must have at most ${TRANSACTION_VALUE_DECIMALS} decimals`,
     );
   }
-  if (value.gt(MAX_TRANSACTION_VALUE)) {
+  if (value.abs().gt(MAX_TRANSACTION_VALUE)) {
     throw new InvalidTransactionValueError(
-      `Transaction value must not exceed ${MAX_TRANSACTION_VALUE.toFixed(TRANSACTION_VALUE_DECIMALS)}`,
+      `Transaction value must be within ±${MAX_TRANSACTION_VALUE.toFixed(TRANSACTION_VALUE_DECIMALS)}`,
     );
   }
 }
