@@ -1,0 +1,119 @@
+{
+  "name": "yape-transactions-challenge",
+  "version": "1.0.0",
+  "description": "Yape code challenge: transaction-service + anti-fraud-service (NestJS, TypeORM, PostgreSQL, Kafka)",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26.14.0 <27",
+    "pnpm": ">=12.26.0"
+  },
+  "scripts": {
+    "build": "pnpm build:transaction && pnpm build:anti-fraud",
+    "build:transaction": "nest build transaction-service",
+    "build:anti-fraud": "nest build anti-fraud-service",
+    "start:transaction": "nest start transaction-service --watch",
+    "start:anti-fraud": "nest start anti-fraud-service --watch",
+    "start:transaction:prod": "node dist/apps/transaction-service/src/main",
+    "start:anti-fraud:prod": "node dist/apps/anti-fraud-service/src/main",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint \"{apps,libs}/**/*.ts\"",
+    "lint:fix": "eslint \"{apps,libs}/**/*.ts\" --fix",
+    "format": "prettier --write \"{apps,libs}/**/*.ts\"",
+    "format:check": "prettier --check \"{apps,libs}/**/*.ts\"",
+    "test": "pnpm jest",
+    "test:watch": "pnpm jest --watch",
+    "test:cov": "pnpm jest --coverage",
+    "test:e2e": "pnpm jest --config ./apps/transaction-service/test/jest-e2e.json --passWithNoTests",
+    "test:e2e:flow": "pnpm jest --config ./apps/transaction-service/test/jest-flow.json",
+    "jest": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+    "db:schema": "docker compose exec -T postgres psql -U postgres -d transactions_db -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-database.sql",
+    "infra:up": "docker compose up -d --wait postgres kafka redis && docker compose up kafka-init",
+    "infra:up:tools": "pnpm infra:up && docker compose --profile tools up -d kafka-ui",
+    "infra:down": "docker compose --profile tools down -v",
+    "infra:ps": "docker compose ps --all",
+    "audit": "pnpm audit --audit-level=high"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/microservices": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/swagger": "^12.1.3",
+    "@nestjs/terminus": "^12.2.0",
+    "@nestjs/typeorm": "^12.0.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "joi": "^18.3.2",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/schematics": "^12.0.17",
+    "@nestjs/testing": "^12.6.3",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "jest": {
+    "rootDir": ".",
+    "roots": [
+      "<rootDir>/apps/",
+      "<rootDir>/libs/"
+    ],
+    "testEnvironment": "node",
+    "moduleFileExtensions": [
+      "ts",
+      "js",
+      "json"
+    ],
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "moduleNameMapper": {
+      "^@app/contracts(|/.*)$": "<rootDir>/libs/contracts/src$1",
+      "^@app/common(|/.*)$": "<rootDir>/libs/common/src$1"
+    },
+    "collectCoverageFrom": [
+      "apps/*/src/**/*.ts",
+      "libs/*/src/**/*.ts",
+      "!**/main.ts",
+      "!**/*.module.ts",
+      "!**/index.ts"
+    ],
+    "coverageDirectory": "./coverage",
+    "coverageThreshold": {
+      "./apps/*/src/**/domain/**/*.ts": {
+        "statements": 80,
+        "branches": 80,
+        "functions": 80,
+        "lines": 80
+      },
+      "./apps/*/src/**/application/**/*.ts": {
+        "statements": 80,
+        "branches": 80,
+        "functions": 80,
+        "lines": 80
+      }
+    }
+  }
+}

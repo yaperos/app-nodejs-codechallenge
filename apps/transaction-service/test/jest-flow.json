@@ -1,0 +1,10 @@
+{
+  "rootDir": "../../..",
+  "roots": ["<rootDir>/apps/transaction-service/test/"],
+  "testEnvironment": "node",
+  "moduleFileExtensions": ["ts", "js", "json"],
+  "testRegex": ".*\\.flow-spec\\.ts$",
+  "transform": {
+    "^.+\\.ts$": "ts-jest"
+  }
+}

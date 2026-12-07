@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.git
+.env
+.env.*
+.claude
+.vscode
+docs
+scripts
+**/test
+**/Dockerfile
+*.log
