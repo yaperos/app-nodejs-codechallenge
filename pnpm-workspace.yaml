@@ -1,0 +1,10 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+strictDepBuilds: true
+allowBuilds:
+  '@scarf/scarf': false
+  '@parcel/watcher': false
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+engineStrict: true
+verifyDepsBeforeRun: install

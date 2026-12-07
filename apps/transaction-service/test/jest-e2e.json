@@ -1,0 +1,14 @@
+{
+  "rootDir": "../../..",
+  "roots": ["<rootDir>/apps/transaction-service/test/"],
+  "testEnvironment": "node",
+  "moduleFileExtensions": ["ts", "js", "json"],
+  "testRegex": ".*\\.e2e-spec\\.ts$",
+  "transform": {
+    "^.+\\.ts$": "ts-jest"
+  },
+  "moduleNameMapper": {
+    "^@app/contracts(|/.*)$": "<rootDir>/libs/contracts/src$1",
+    "^@app/common(|/.*)$": "<rootDir>/libs/common/src$1"
+  }
+}
