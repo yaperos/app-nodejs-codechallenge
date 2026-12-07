@@ -1,0 +1,45 @@
+{
+  "name": "@yape-transactions/transaction-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Creates and queries transactions; applies anti-fraud decisions.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
+    "prisma:generate": "prisma generate",
+    "start": "node dist/main.js",
+    "test:integration": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.integration.config.mjs --runInBand"
+  },
+  "dependencies": {
+    "@apollo/server": "5.5.4",
+    "@as-integrations/express5": "1.1.2",
+    "@nestjs/apollo": "14.2.2",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/graphql": "14.2.2",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/terminus": "12.2.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@yape-transactions/event-contracts": "1.0.0",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "decimal.js": "10.6.0",
+    "graphql": "16.15.0",
+    "ioredis": "6.1.1",
+    "kafkajs": "2.2.4",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "uuid": "14.0.3"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "12.6.3",
+    "@testcontainers/kafka": "12.2.2",
+    "@testcontainers/postgresql": "12.2.2",
+    "prisma": "7.10.1",
+    "testcontainers": "12.2.2"
+  }
+}

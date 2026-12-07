@@ -1,0 +1,41 @@
+{
+  "name": "yape-transactions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Transaction and anti-fraud microservices communicating through Kafka",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "e2e",
+    "stress"
+  ],
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,mjs,json,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,mjs,json,yml,yaml}\"",
+    "test": "npm run test --workspace apps/transaction-service --workspace apps/anti-fraud-service",
+    "test:docker": "docker build --progress=plain --target test -f apps/transaction-service/Dockerfile . && docker build --progress=plain --target test -f apps/anti-fraud-service/Dockerfile .",
+    "test:integration": "docker compose --profile integration run --rm --build transaction-integration-tests && docker compose --profile integration run --rm --build anti-fraud-integration-tests",
+    "test:e2e": "docker compose --profile test run --rm --build e2e-tests",
+    "test:stress": "docker compose --profile stress run --rm --build stress-tests"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@jest/globals": "30.5.2",
+    "@types/jest": "30.0.0",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "jest": "30.5.2",
+    "prettier": "3.10.2",
+    "ts-jest": "29.4.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

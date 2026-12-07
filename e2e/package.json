@@ -1,0 +1,11 @@
+{
+  "name": "@yape-transactions/e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end tests. They run inside the Docker network against the running services.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand"
+  }
+}

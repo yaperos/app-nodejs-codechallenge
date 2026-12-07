@@ -1,25 +1,281 @@
-version: "3.7"
+name: yape-transactions
+
 services:
   postgres:
-    image: postgres:14
+    image: postgres:17-alpine
     ports:
-      - "5432:5432"
+      - '5432:5432'
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-  zookeeper:
-    image: confluentinc/cp-zookeeper:5.5.3
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/01-create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Single-node Kafka in KRaft mode (no Zookeeper).
   kafka:
-    image: confluentinc/cp-enterprise-kafka:5.5.3
-    depends_on: [zookeeper]
-    environment:
-      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_BROKER_ID: 1
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_JMX_PORT: 9991
+    image: apache/kafka:3.9.1
     ports:
-      - 9092:9092
+      - '9092:9092'
+    environment:
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # PLAINTEXT: inside the Docker network (kafka:29092). PLAINTEXT_HOST: from the host (localhost:9092).
+      KAFKA_LISTENERS: PLAINTEXT://:29092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1',
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
+
+  # Creates the topics and exits.
+  kafka-init:
+    image: apache/kafka:3.9.1
+    environment:
+      # Partitions of the main topics: the upper bound of parallel consumers.
+      KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-3}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./docker/kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ['/bin/sh', '/create-topics.sh']
+    restart: 'no'
+
+  redis:
+    image: redis:8.2-alpine
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Migrations run once, before any replica of the service starts.
+  transaction-migrate:
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  anti-fraud-migrate:
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  # Load balancer: http://localhost:3000 spreads the requests over every transaction-service
+  # replica (`docker compose up -d --scale transaction-service=3`). It discovers the replicas
+  # through the Docker socket (read-only) and only routes to the ones that are ready.
+  traefik:
+    image: traefik:v3.8.0
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:3000
+      - --ping=true
+    ports:
+      - '3000:3000'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ['CMD', 'traefik', 'healthcheck', '--ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # No published port: it is reached through traefik, so it can be scaled.
+  transaction-service:
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: runtime
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+      DATABASE_POOL_SIZE: 10
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: transaction-service
+      KAFKA_GROUP_ID: transaction-service
+      KAFKA_PARTITIONS_CONCURRENCY: ${KAFKA_TOPIC_PARTITIONS:-3}
+      REDIS_URL: redis://redis:6379
+      # Local only: makes the API explorable at http://localhost:3000/graphql (off by default).
+      GRAPHQL_PLAYGROUND_ENABLED: 'true'
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.transactions.entrypoints=web
+      - traefik.http.routers.transactions.rule=PathPrefix(`/`)
+      - traefik.http.services.transactions.loadbalancer.server.port=3000
+      # Readiness: a replica that is not ready stops receiving traffic until it recovers.
+      - traefik.http.services.transactions.loadbalancer.healthcheck.path=/health/ready
+      - traefik.http.services.transactions.loadbalancer.healthcheck.interval=5s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      transaction-migrate:
+        condition: service_completed_successfully
+    # On SIGTERM it drains for 6 s (readiness fails, Traefik stops routing here), then flushes
+    # and closes; the default 10 s before SIGKILL would be too tight.
+    stop_grace_period: 30s
+    healthcheck:
+      # Readiness, not the full report: with Kafka down the service keeps accepting transactions.
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health/ready > /dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # No published port: it can be scaled (`--scale anti-fraud-service=3`) and its /health
+  # is only reachable inside the Docker network.
+  anti-fraud-service:
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: runtime
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+      DATABASE_POOL_SIZE: 10
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: anti-fraud-service
+      KAFKA_GROUP_ID: anti-fraud-service
+      KAFKA_PARTITIONS_CONCURRENCY: ${KAFKA_TOPIC_PARTITIONS:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      anti-fraud-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Liveness: it receives no traffic, so readiness would only matter to a rollout.
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/health/live > /dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # Only started on demand: `npm run test:e2e`.
+  e2e-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: e2e/Dockerfile
+    environment:
+      # Through the load balancer, as a client would.
+      TRANSACTION_SERVICE_URL: http://traefik:3000
+      ANTI_FRAUD_SERVICE_URL: http://anti-fraud-service:3001
+    depends_on:
+      traefik:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+      anti-fraud-service:
+        condition: service_healthy
+
+  # Stress tests, only started on demand: `npm run test:stress`.
+  # Parameters can be overridden, e.g.:
+  #   docker compose --profile stress run --rm --build -e STRESS_TRANSACTIONS=500 stress-tests
+  # To measure scaled services, scale them first and add --no-deps: without it, `run` resets
+  # every dependency to a single replica.
+  #   docker compose up -d --scale transaction-service=3
+  #   docker compose --profile stress run --rm --build --no-deps stress-tests
+  stress-tests:
+    profiles: [stress]
+    build:
+      context: .
+      dockerfile: stress/Dockerfile
+    environment:
+      # Through the load balancer, as a client would.
+      TRANSACTION_SERVICE_URL: http://traefik:3000
+      # Read-only checks of the results.
+      TRANSACTIONS_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/transactions_db
+      ANTI_FRAUD_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/anti_fraud_db
+      KAFKA_BROKERS: kafka:29092
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      traefik:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+      anti-fraud-service:
+        condition: service_healthy
+
+  # Integration tests, only started on demand: `npm run test:integration`.
+  # They use Testcontainers through the host's Docker socket to start their own Postgres,
+  # Kafka and Redis (independent of the services above), so only Docker is needed.
+  transaction-integration-tests:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: apps/transaction-service/Dockerfile
+      target: build
+    working_dir: /app
+    command: ['npm', 'run', 'test:integration', '--workspace', 'apps/transaction-service']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      &testcontainers-environment # Containers started by Testcontainers publish their ports on the host.
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  anti-fraud-integration-tests:
+    profiles: [integration]
+    build:
+      context: .
+      dockerfile: apps/anti-fraud-service/Dockerfile
+      target: build
+    working_dir: /app
+    command: ['npm', 'run', 'test:integration', '--workspace', 'apps/anti-fraud-service']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment: *testcontainers-environment
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+volumes:
+  postgres-data:
