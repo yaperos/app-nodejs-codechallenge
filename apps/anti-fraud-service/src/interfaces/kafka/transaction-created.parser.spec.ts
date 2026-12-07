@@ -16,15 +16,19 @@ describe('parseTransactionCreatedEvent', () => {
     expect(parseTransactionCreatedEvent(JSON.stringify(VALID_EVENT))).toEqual(VALID_EVENT);
   });
 
+  // Only the shape is checked: business rules on the amount belong to the originating system.
+  it.each(['0', '0.00', '-5', '120.5'])('accepts the amount %s', (value) => {
+    expect(parseTransactionCreatedEvent(JSON.stringify({ ...VALID_EVENT, value })).value).toBe(
+      value,
+    );
+  });
+
   it.each([
     ['an empty message', null],
     ['malformed JSON', '{"value":'],
     ['an invalid id', JSON.stringify({ ...VALID_EVENT, transactionExternalId: 'abc' })],
     ['a numeric value', JSON.stringify({ ...VALID_EVENT, value: 1000.01 })],
     ['a value with 3 decimals', JSON.stringify({ ...VALID_EVENT, value: '1.135' })],
-    ['a negative value', JSON.stringify({ ...VALID_EVENT, value: '-5' })],
-    ['a zero value', JSON.stringify({ ...VALID_EVENT, value: '0' })],
-    ['a zero value with decimals', JSON.stringify({ ...VALID_EVENT, value: '0.00' })],
     ['a value that is not a number', JSON.stringify({ ...VALID_EVENT, value: 'abc' })],
     ['an infinite value', JSON.stringify({ ...VALID_EVENT, value: 'Infinity' })],
     ['a value in exponent notation', JSON.stringify({ ...VALID_EVENT, value: '1e3' })],
